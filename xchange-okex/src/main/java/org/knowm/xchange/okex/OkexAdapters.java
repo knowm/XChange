@@ -114,29 +114,24 @@ public class OkexAdapters {
     Order order;
     BigDecimal cumulativeAmount;
     BigDecimal originalAmount;
+    if (isSpot) {
+      // accFillSz is the running total of the filled quantity, reported in base currency
+      // for spot instruments, so it is used as is
+      originalAmount = new BigDecimal(okexOrder.getAmount());
+      cumulativeAmount = new BigDecimal(okexOrder.getAccumulatedFill());
+    } else {
+      BigDecimal contractValue =
+          exchangeMetaData.getInstruments().get(instrument).getContractValue();
+      originalAmount =
+          convertContractSizeToVolume(
+              new BigDecimal(okexOrder.getAmount()), instrument, contractValue);
+      cumulativeAmount =
+          convertContractSizeToVolume(
+              new BigDecimal(okexOrder.getAccumulatedFill()), instrument, contractValue);
+    }
+    // the fee is reported in the currency given by feeCcy, so it is not converted by the price
+    BigDecimal fee = new BigDecimal(okexOrder.getFee()).negate();
     if (okexOrder.getOrderType().equals(OkexOrderType.market.name())) {
-      BigDecimal fee = new BigDecimal(okexOrder.getFee()).negate();
-      if (isSpot) {
-        originalAmount = new BigDecimal(okexOrder.getAmount());
-        // for buy market order fee is in quote currency
-        if (orderType.equals(OrderType.BID)) {
-          cumulativeAmount =
-              new BigDecimal(okexOrder.getAccumulatedFill())
-                  .add(new BigDecimal(okexOrder.getFee()));
-          fee = fee.multiply(new BigDecimal(okexOrder.getAverageFilledPrice()));
-        } else cumulativeAmount = new BigDecimal(okexOrder.getAccumulatedFill());
-      } else {
-        originalAmount =
-            convertContractSizeToVolume(
-                new BigDecimal(okexOrder.getAmount()),
-                instrument,
-                exchangeMetaData.getInstruments().get(instrument).getContractValue());
-        cumulativeAmount =
-            convertContractSizeToVolume(
-                new BigDecimal(okexOrder.getAccumulatedFill()),
-                instrument,
-                exchangeMetaData.getInstruments().get(instrument).getContractValue());
-      }
       order =
           new MarketOrder.Builder(orderType, instrument)
               .originalAmount(originalAmount)
@@ -153,21 +148,6 @@ public class OkexAdapters {
                       : OrderStatus.valueOf(okexOrder.getState().toUpperCase(Locale.ENGLISH)))
               .build();
     } else {
-      if (isSpot) {
-        originalAmount = new BigDecimal(okexOrder.getAmount());
-        cumulativeAmount = new BigDecimal(okexOrder.getAccumulatedFill());
-      } else {
-        originalAmount =
-            convertContractSizeToVolume(
-                new BigDecimal(okexOrder.getAmount()),
-                instrument,
-                exchangeMetaData.getInstruments().get(instrument).getContractValue());
-        cumulativeAmount =
-            convertContractSizeToVolume(
-                new BigDecimal(okexOrder.getAccumulatedFill()),
-                instrument,
-                exchangeMetaData.getInstruments().get(instrument).getContractValue());
-      }
       order =
           new Builder(orderType, instrument)
               .originalAmount(originalAmount)
@@ -180,7 +160,7 @@ public class OkexAdapters {
                       ? new BigDecimal(okexOrder.getPrice())
                       : new BigDecimal(okexOrder.getLastFilledPrice()))
               .averagePrice(new BigDecimal(okexOrder.getAverageFilledPrice()))
-              .fee(new BigDecimal(okexOrder.getFee()).negate())
+              .fee(fee)
               .feeCurrency(adaptFeeCurrency(okexOrder.getFeeCurrency()))
               .userReference(okexOrder.getClientOrderId())
               .orderStatus(
@@ -224,7 +204,7 @@ public class OkexAdapters {
 
   public static OkexOrderRequest adaptOrder(
       MarketOrder order, ExchangeMetaData exchangeMetaData, String accountLevel) {
-    boolean isSpot = !(order.getInstrument() instanceof FuturesContract);
+    boolean isSpot = order.getInstrument() instanceof CurrencyPair;
     var builder =
         OkexOrderRequest.builder()
             .instrumentId(adaptInstrument(order.getInstrument()))
@@ -278,7 +258,7 @@ public class OkexAdapters {
 
   public static OkexOrderRequest adaptOrder(
       LimitOrder order, ExchangeMetaData exchangeMetaData, String accountLevel) {
-    boolean isSpot = !(order.getInstrument() instanceof FuturesContract);
+    boolean isSpot = order.getInstrument() instanceof CurrencyPair;
     return OkexOrderRequest.builder()
         .instrumentId(adaptInstrument(order.getInstrument()))
         .instIdCode(instrumentToInstrumentIdMap.get(order.getInstrument()).toString())
