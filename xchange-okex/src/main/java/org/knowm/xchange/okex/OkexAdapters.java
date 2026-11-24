@@ -114,11 +114,20 @@ public class OkexAdapters {
     Order order;
     BigDecimal cumulativeAmount;
     BigDecimal originalAmount;
+    // the fee is reported in the currency given by feeCcy, so it is not converted by the price
+    BigDecimal fee = new BigDecimal(okexOrder.getFee()).negate();
     if (isSpot) {
-      // accFillSz is the running total of the filled quantity, reported in base currency
-      // for spot instruments, so it is used as is
       originalAmount = new BigDecimal(okexOrder.getAmount());
       cumulativeAmount = new BigDecimal(okexOrder.getAccumulatedFill());
+      // the fee of a spot buy order is charged in the base currency, so the amount that
+      // actually reaches the account balance is the filled amount net of the fee
+      if (orderType.equals(OrderType.BID)
+          && ((CurrencyPair) instrument)
+              .getBase()
+              .getCurrencyCode()
+              .equals(okexOrder.getFeeCurrency())) {
+        cumulativeAmount = cumulativeAmount.subtract(fee);
+      }
     } else {
       BigDecimal contractValue =
           exchangeMetaData.getInstruments().get(instrument).getContractValue();
@@ -129,8 +138,6 @@ public class OkexAdapters {
           convertContractSizeToVolume(
               new BigDecimal(okexOrder.getAccumulatedFill()), instrument, contractValue);
     }
-    // the fee is reported in the currency given by feeCcy, so it is not converted by the price
-    BigDecimal fee = new BigDecimal(okexOrder.getFee()).negate();
     if (okexOrder.getOrderType().equals(OkexOrderType.market.name())) {
       order =
           new MarketOrder.Builder(orderType, instrument)

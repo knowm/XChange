@@ -560,12 +560,13 @@ class OkexAdapterTest {
     assertThat(order1.getId()).isEqualTo("2000001");
     assertThat(order1.getUserReference()).isEqualTo("market-cl-1");
     assertThat(order1.getOriginalAmount()).isEqualByComparingTo(new BigDecimal("1.5"));
-    assertThat(order1.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("1.5"));
+    assertThat(order1.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("1.4985"));
     assertThat(order1.getAveragePrice()).isEqualByComparingTo(new BigDecimal("50000"));
     assertThat(order1.getFee()).isEqualByComparingTo(new BigDecimal("0.0015"));
     assertThat(order1.getFeeCurrency()).isEqualTo(new Currency("BTC"));
     assertThat(order1.getStatus()).isEqualTo(OrderStatus.FILLED);
-    assertThat(order1.getRemainingAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+    // the filled amount is reported net of the fee charged in the base currency
+    assertThat(order1.getRemainingAmount()).isEqualByComparingTo(new BigDecimal("0.0015"));
     assertThat(order1.getTimestamp()).isEqualTo(new Date(1623321900000L));
 
     Order order2 = adapted.get(1);
