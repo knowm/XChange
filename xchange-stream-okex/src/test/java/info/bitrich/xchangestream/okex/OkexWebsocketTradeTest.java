@@ -80,7 +80,7 @@ class OkexWebsocketTradeTest {
 
   @Test
   void websocketSpotTradeTest() throws Exception {
-    tradeTest(new CurrencyPair("SOL/USDT"));
+    tradeTest(new CurrencyPair("XRP/USDT"));
   }
 
   @Test
