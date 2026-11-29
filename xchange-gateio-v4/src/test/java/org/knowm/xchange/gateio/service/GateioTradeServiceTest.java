@@ -1,5 +1,12 @@
 package org.knowm.xchange.gateio.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.Date;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.currency.CurrencyPair;
@@ -16,14 +23,6 @@ import org.knowm.xchange.service.trade.params.DefaultCancelOrderByInstrumentAndI
 import org.knowm.xchange.service.trade.params.orders.DefaultOpenOrdersParamInstrument;
 import org.knowm.xchange.service.trade.params.orders.DefaultQueryOrderParam;
 import org.knowm.xchange.service.trade.params.orders.DefaultQueryOrderParamInstrument;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.Collection;
-import java.util.Date;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 class GateioTradeServiceTest extends GateioExchangeWiremock {
 
@@ -101,6 +100,8 @@ class GateioTradeServiceTest extends GateioExchangeWiremock {
 
   @Test
   void buy_order_details() throws Exception {
+    // `filled_amount` (1 BTC) is reported gross: the 0.0000014 BTC fee is charged in the base
+    // currency of the pair and is not deducted from `cumulativeAmount`
     MarketOrder expected =
         new MarketOrder.Builder(OrderType.BID, CurrencyPair.BTC_USDT)
             .id("342251629898")
@@ -111,6 +112,7 @@ class GateioTradeServiceTest extends GateioExchangeWiremock {
             .cumulativeAmount(new BigDecimal("1"))
             .averagePrice(new BigDecimal("27038.3"))
             .fee(new BigDecimal("0.0000014"))
+            .feeCurrency(Currency.BTC)
             .build();
 
     Collection<Order> orders =
@@ -132,6 +134,7 @@ class GateioTradeServiceTest extends GateioExchangeWiremock {
             .cumulativeAmount(new BigDecimal("105.58"))
             .averagePrice(new BigDecimal("0.079888"))
             .fee(new BigDecimal("0.01686915008"))
+            .feeCurrency(Currency.USDT)
             .build();
 
     Collection<Order> orders =
@@ -153,6 +156,7 @@ class GateioTradeServiceTest extends GateioExchangeWiremock {
             .cumulativeAmount(new BigDecimal("183494615.8"))
             .averagePrice(new BigDecimal("0.00000004614"))
             .fee(new BigDecimal("0.008466141815984"))
+            .feeCurrency(Currency.USDT)
             .build();
 
     Collection<Order> orders =
@@ -177,12 +181,12 @@ class GateioTradeServiceTest extends GateioExchangeWiremock {
             .cumulativeAmount(BigDecimal.ZERO)
             .orderStatus(OrderStatus.OPEN)
             .fee(BigDecimal.ZERO)
+            .feeCurrency(Currency.BTC)
             .userReference("web")
             .build();
 
     Collection<Order> orders =
-        gateioTradeService.getOrder(
-            new DefaultQueryOrderParam("745504484392"));
+        gateioTradeService.getOrder(new DefaultQueryOrderParam("745504484392"));
     assertThat(orders).hasSize(1);
     assertThat(orders).first().usingRecursiveComparison().isEqualTo(expected);
   }
@@ -198,6 +202,7 @@ class GateioTradeServiceTest extends GateioExchangeWiremock {
             .cumulativeAmount(BigDecimal.ZERO)
             .orderStatus(OrderStatus.OPEN)
             .fee(BigDecimal.ZERO)
+            .feeCurrency(Currency.BTC)
             .userReference("web")
             .build();
 

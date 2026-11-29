@@ -133,6 +133,7 @@ class GateioStreamingTradeServiceTest {
     assertThat(actual.getStatus()).isEqualTo(OPEN);
     assertThat(actual.getUserReference()).isEqualTo("t-testtext");
     assertThat(actual.getTimestamp().getTime()).isEqualTo(1694655225315L);
+    assertThat(actual.getFeeCurrency()).isEqualTo(Currency.USDT);
     assertThat(actual instanceof LimitOrder).isTrue();
     assertThat(((LimitOrder) actual).getLimitPrice()).isEqualTo(new BigDecimal("26253.3"));
   }
@@ -169,6 +170,8 @@ class GateioStreamingTradeServiceTest {
     assertThat(actual.getAveragePrice()).isEqualTo(new BigDecimal("1688.72"));
     assertThat(actual instanceof MarketOrder).isEqualTo(true);
     assertThat(actual.getFee()).isEqualTo(new BigDecimal("0.00084436"));
+    // Gate.io does not report the fee currency for futures orders, it is the settlement currency
+    assertThat(actual.getFeeCurrency()).isEqualTo(Currency.USDT);
   }
 
   @Test
@@ -205,6 +208,7 @@ class GateioStreamingTradeServiceTest {
     assert actual instanceof LimitOrder;
     assertThat(((LimitOrder) actual).getLimitPrice()).isEqualTo(new BigDecimal("1686"));
     assertThat(actual.getFee()).isEqualByComparingTo(BigDecimal.ZERO);
+    assertThat(actual.getFeeCurrency()).isEqualTo(Currency.USDT);
     assertThat(actual.getStatus().compareTo(OPEN));
   }
 
@@ -240,6 +244,7 @@ class GateioStreamingTradeServiceTest {
     assertThat(actual.getAveragePrice()).isEqualTo(new BigDecimal("1686"));
     assertThat(actual instanceof LimitOrder).isEqualTo(true);
     assertThat(actual.getFee()).isEqualTo(new BigDecimal("0.0003372"));
+    assertThat(actual.getFeeCurrency()).isEqualTo(Currency.USDT);
     assertThat(actual.getStatus().compareTo(FILLED));
   }
 
