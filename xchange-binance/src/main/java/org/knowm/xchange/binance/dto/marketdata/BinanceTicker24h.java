@@ -35,8 +35,8 @@ public final class BinanceTicker24h {
 
   private String symbol;
 
-  // filter out COIN-M futures and inverse
+  // COIN-M futures symbols contain an underscore; USD-quoted spot symbols are valid.
   public boolean isValid() {
-    return !(symbol.contains("_") || symbol.endsWith("USD"));
+    return symbol != null && !symbol.contains("_");
   }
 }

@@ -1,10 +1,14 @@
 package org.knowm.xchange.binance.service;
 
+import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.knowm.xchange.binance.BinanceAdapters;
 import org.knowm.xchange.binance.BinanceIntegrationTestParent;
+import org.knowm.xchange.binance.dto.marketdata.BinanceTicker24h;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.marketdata.OrderBook;
@@ -39,6 +43,28 @@ class BinanceMarketDataServiceIntegration extends BinanceIntegrationTestParent {
                 assertThat(ticker.getBid()).isLessThan(ticker.getAsk());
               }
             });
+  }
+
+  @Test
+  void includes_all_trading_spot_symbols_in_tickers() throws Exception {
+    BinanceMarketDataServiceRaw marketData =
+        (BinanceMarketDataServiceRaw) exchange.getMarketDataService();
+
+    Set<String> expectedSpotSymbols =
+        marketData.getExchangeInfo().getSymbols().stream()
+            .filter(symbol -> "TRADING".equals(symbol.getStatus()))
+            .filter(symbol -> Boolean.parseBoolean(symbol.getIsSpotTradingAllowed()))
+            .map(symbol -> symbol.getSymbol())
+            .collect(toSet());
+
+    Set<String> tickerSymbols =
+        exchange.getMarketDataService().getTickers(null).stream()
+            .map(ticker -> BinanceAdapters.toSymbol(ticker.getInstrument()))
+            .collect(toSet());
+    tickerSymbols.forEach(System.out::println);
+
+    assertThat(expectedSpotSymbols).isNotEmpty();
+    assertThat(tickerSymbols).containsAll(expectedSpotSymbols);
   }
 
   @Test
