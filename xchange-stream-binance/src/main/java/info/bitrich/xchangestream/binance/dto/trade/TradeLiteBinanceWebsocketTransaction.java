@@ -10,6 +10,7 @@ import lombok.Getter;
 import org.knowm.xchange.binance.BinanceAdapters;
 import org.knowm.xchange.binance.dto.trade.OrderSide;
 import org.knowm.xchange.dto.trade.UserTrade;
+import org.knowm.xchange.instrument.Instrument;
 
 @Getter
 public class TradeLiteBinanceWebsocketTransaction extends BaseBinanceWebSocketTransaction {
@@ -59,6 +60,19 @@ public class TradeLiteBinanceWebsocketTransaction extends BaseBinanceWebSocketTr
         .type(BinanceAdapters.convert(side))
         .originalAmount(lastFilledQuantity)
         .instrument(adaptSymbol(symbol, isFuture))
+        .price(lastFilledPrice)
+        .timestamp(new Date(transactionTime))
+        .id(Long.toString(tradeId))
+        .orderId(Long.toString(orderId))
+        .orderUserReference(clientOrderId)
+        .build();
+  }
+
+  public UserTrade toUserTrade(Instrument instrument) {
+    return UserTrade.builder()
+        .type(BinanceAdapters.convert(side))
+        .originalAmount(lastFilledQuantity)
+        .instrument(instrument)
         .price(lastFilledPrice)
         .timestamp(new Date(transactionTime))
         .id(Long.toString(tradeId))

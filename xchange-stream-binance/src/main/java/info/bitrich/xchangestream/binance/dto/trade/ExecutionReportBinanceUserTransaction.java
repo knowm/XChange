@@ -13,6 +13,7 @@ import org.knowm.xchange.binance.dto.trade.TimeInForce;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.trade.UserTrade;
+import org.knowm.xchange.instrument.Instrument;
 
 @Getter
 public class ExecutionReportBinanceUserTransaction extends ProductBinanceWebSocketTransaction {
@@ -118,6 +119,24 @@ public class ExecutionReportBinanceUserTransaction extends ProductBinanceWebSock
         .build();
   }
 
+  public UserTrade toUserTrade(Instrument instrument) {
+    if (executionType != ExecutionType.TRADE) throw new IllegalStateException("Not a trade");
+    return UserTrade.builder()
+        .type(BinanceAdapters.convert(side))
+        .originalAmount(lastExecutedQuantity)
+        .instrument(instrument)
+        .price(lastExecutedPrice)
+        .timestamp(getEventTime())
+        .id(Long.toString(tradeId))
+        .orderId(Long.toString(orderId))
+        .feeAmount(commissionAmount)
+        .feeCurrency(
+            commissionAsset != null && !commissionAsset.isEmpty()
+                ? Currency.getInstance(commissionAsset)
+                : null)
+        .build();
+  }
+
   public Order toOrder(boolean isFuture) {
     Order order =
         BinanceAdapters.adaptOrder(
@@ -139,9 +158,12 @@ public class ExecutionReportBinanceUserTransaction extends ProductBinanceWebSock
                 BigDecimal.ZERO,
                 timestamp),
             isFuture);
-    // Note: the commission (n) reported in an executionReport is the commission of the last
-    // fill only, while Order.fee is defined as the total of all fees for the order, so it is
-    // deliberately not set here; the per-fill fee is available on the UserTrade stream.
+    // Note: the commission (n) reported in an executionReport is the commission of
+    // the last
+    // fill only, while Order.fee is defined as the total of all fees for the order,
+    // so it is
+    // deliberately not set here; the per-fill fee is available on the UserTrade
+    // stream.
     if (commissionAsset != null && !commissionAsset.isEmpty()) {
       order.setFeeCurrency(Currency.getInstance(commissionAsset));
     }
