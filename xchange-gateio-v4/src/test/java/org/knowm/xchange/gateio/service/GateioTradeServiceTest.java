@@ -14,6 +14,7 @@ import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.Order.OrderStatus;
 import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.trade.*;
+import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.exceptions.FundsExceededException;
 import org.knowm.xchange.gateio.GateioExchangeWiremock;
 import org.knowm.xchange.gateio.dto.trade.GateioUserTrade;
@@ -75,6 +76,20 @@ class GateioTradeServiceTest extends GateioExchangeWiremock {
 
     String actualResponse = gateioTradeService.placeLimitOrder(limitOrder);
     assertThat(actualResponse).isEqualTo("373824296029");
+  }
+
+  @Test
+  void amend_futures_order_by_exchange_id_when_user_reference_is_a_placeholder() throws Exception {
+    LimitOrder limitOrder =
+        new LimitOrder.Builder(OrderType.BID, new FuturesContract("BTC/USDT/PERP"))
+            .id("15675394")
+            .userReference("-")
+            .originalAmount(new BigDecimal("1"))
+            .limitPrice(new BigDecimal("1686"))
+            .build();
+
+    String actualResponse = gateioTradeService.changeOrder(limitOrder);
+    assertThat(actualResponse).isEqualTo("15675394");
   }
 
   @Test

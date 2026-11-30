@@ -169,8 +169,9 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
       request.put("amount", limitOrder.getOriginalAmount());
       request.put("price", limitOrder.getLimitPrice());
       String id;
-      if (limitOrder.getUserReference() != null) {
-        id = limitOrder.getUserReference();
+      String userReference = GateioAdapters.normalizeUserReference(limitOrder.getUserReference());
+      if (userReference != null) {
+        id = userReference;
       } else id = limitOrder.getId();
       if (limitOrder.getInstrument() instanceof FuturesContract) {
         GateioFuturesOrderResponse response = amendFuturesOrder(id, limitOrder.getInstrument(), request);

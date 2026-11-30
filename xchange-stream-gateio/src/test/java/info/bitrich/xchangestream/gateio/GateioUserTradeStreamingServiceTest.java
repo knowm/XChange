@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.currency.CurrencyPair;
+import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.exceptions.ExchangeSecurityException;
@@ -282,5 +283,27 @@ class GateioUserTradeStreamingServiceTest {
     assertThatThrownBy(
             () -> spotAmendMessage(spotAmendOrder(null, "-", new BigDecimal("65000"), null)))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void futures_amend_message_ignores_placeholder_user_reference() throws IOException {
+    TestableGateioUserTradeStreamingService service =
+        new TestableGateioUserTradeStreamingService(
+            "wss://fx-ws.gateio.ws/v4/ws/usdt", "test-api-secret", exchangeSpecification, true);
+    LimitOrder order =
+        new LimitOrder.Builder(OrderType.BID, new FuturesContract("BTC/USDT/PERP"))
+            .id("123456")
+            .userReference("-")
+            .originalAmount(new BigDecimal("1"))
+            .limitPrice(new BigDecimal("1686"))
+            .build();
+
+    JsonNode request =
+        MAPPER.readTree(
+            service.getSubscribeMessage(
+                Config.FUTURES_ORDER_AMEND_CHANNEL, "req-5", order, new BigDecimal("1")));
+
+    assertThat(request.path("payload").path("req_param").path("order_id").asText())
+        .isEqualTo("123456");
   }
 }
