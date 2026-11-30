@@ -78,6 +78,19 @@ class GateioTradeServiceTest extends GateioExchangeWiremock {
   }
 
   @Test
+  void amend_spot_order_over_rest_is_not_supported() {
+    LimitOrder limitOrder =
+        new LimitOrder.Builder(OrderType.BID, CurrencyPair.BTC_USDT)
+            .id("1852454420")
+            .originalAmount(new BigDecimal("0.001"))
+            .limitPrice(new BigDecimal("65000"))
+            .build();
+
+    assertThatExceptionOfType(UnsupportedOperationException.class)
+        .isThrownBy(() -> gateioTradeService.changeOrder(limitOrder));
+  }
+
+  @Test
   void valid_cancel_order() throws Exception {
     boolean actual =
         gateioTradeService.cancelOrder(

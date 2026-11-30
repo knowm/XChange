@@ -162,9 +162,26 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
     }
   }
 
+  /**
+   * Amends a futures order over {@code PUT /api/v4/futures/{settle}/orders/{order_id}}.
+   *
+   * <p>Spot orders are rejected on purpose: Gate.io amends them with {@code PATCH
+   * /api/v4/spot/orders/{order_id}}, and the rescu transport used here cannot send PATCH, because
+   * its default {@code java.net.HttpURLConnection} refuses that method. The request would never
+   * reach the exchange. Amend spot orders over the {@code spot.order_amend} WebSocket channel
+   * instead.
+   *
+   * @param limitOrder the order to amend, addressed by user reference or by exchange id
+   * @return the exchange id of the amended order
+   * @throws UnsupportedOperationException if the instrument is not a futures contract
+   */
   @Override
   public String changeOrder(LimitOrder limitOrder) throws IOException {
     try {
+      if (!(limitOrder.getInstrument() instanceof FuturesContract)) {
+        throw new UnsupportedOperationException(
+            "Spot order amend over REST is not supported; use the WebSocket changeOrder");
+      }
       Map<String, Object> request = new HashMap<>();
       request.put("amount", limitOrder.getOriginalAmount());
       request.put("price", limitOrder.getLimitPrice());
@@ -172,13 +189,8 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
       if (limitOrder.getUserReference() != null) {
         id = limitOrder.getUserReference();
       } else id = limitOrder.getId();
-      if (limitOrder.getInstrument() instanceof FuturesContract) {
-        GateioFuturesOrderResponse response = amendFuturesOrder(id, limitOrder.getInstrument(), request);
-        return String.valueOf(response.getId());
-      } else {
-        GateioSpotOrderResponse response = amendSpotOrder(id, limitOrder.getInstrument(), request);
-        return response.getId();
-      }
+      GateioFuturesOrderResponse response = amendFuturesOrder(id, limitOrder.getInstrument(), request);
+      return String.valueOf(response.getId());
     } catch (GateioException e) {
       throw GateioErrorAdapter.adapt(e);
     }
