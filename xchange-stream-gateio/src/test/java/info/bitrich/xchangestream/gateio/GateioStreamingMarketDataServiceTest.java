@@ -218,8 +218,7 @@ class GateioStreamingMarketDataServiceTest {
   @Test
   void spotOrderBookTicker() throws Exception {
     GateioWsNotification notification = readNotification("spot.book_ticker.update.json");
-    when(gateioStreamingService.subscribeChannel(
-            eq("spot.book_ticker"), eq(CurrencyPair.BTC_USDT)))
+    when(gateioStreamingService.subscribeChannel(eq("spot.book_ticker"), eq(CurrencyPair.BTC_USDT)))
         .thenReturn(Observable.just(notification));
 
     Observable<OrderBookTicker> observable =
