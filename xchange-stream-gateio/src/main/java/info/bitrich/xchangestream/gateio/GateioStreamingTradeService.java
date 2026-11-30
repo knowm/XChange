@@ -299,7 +299,8 @@ public class GateioStreamingTradeService implements StreamingTradeService {
    * Maps an {@code order_amend} notification to an operation result code and charges the rate
    * limiter of the transport that counts the request. Only the response header and {@code
    * data.errs} are read, so the type of {@code data.result} stays unknown, exactly as in {@link
-   * #placeOrder}.
+   * #placeOrder}. A response without a header, without {@code data} or without {@code errs} is
+   * reported as an unknown error instead of failing the single.
    */
   private Single<Integer> toAmendResult(
       Observable<JsonNode> notifications, String rateLimiterName) {
@@ -310,13 +311,23 @@ public class GateioStreamingTradeService implements StreamingTradeService {
                   new TypeReference<>() {};
               GateioUserTradeWsResponse<GateioWsOrderPayload<?>> response =
                   mapper.treeToValue(node, typeReference);
-              if (response != null && response.getHeader().getStatus().equals("200")) {
+              if (response != null
+                  && response.getHeader() != null
+                  && "200".equals(response.getHeader().getStatus())) {
                 return Observable.just(0);
               } else {
-                assert response != null;
-                LOG.info("Error changing order: {}", response.getData().getErrs());
-                return Observable.just(
-                    GateioErrorLabels.convert(response.getData().getErrs().getLabel()));
+                LOG.info(
+                    "Error changing order: {}",
+                    response != null && response.getData() != null
+                        ? response.getData().getErrs()
+                        : null);
+                String label =
+                    response != null
+                            && response.getData() != null
+                            && response.getData().getErrs() != null
+                        ? response.getData().getErrs().getLabel()
+                        : null;
+                return Observable.just(label != null ? GateioErrorLabels.convert(label) : -1);
               }
             })
         .compose(

@@ -889,6 +889,99 @@ class GateioStreamingTradeServiceTest {
     testObserver.assertValue(0);
   }
 
+  @Test
+  void changeOrder_spot_returns_minus_one_when_response_has_no_errs() throws Exception {
+    String noErrsJson =
+        """
+        {
+          "request_id": "req-4",
+          "header": {
+            "status": "400",
+            "channel": "spot.order_amend"
+          },
+          "data": {}
+        }
+        """;
+
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.SPOT_ORDER_AMEND_CHANNEL), anyString(), any(LimitOrder.class)))
+        .thenReturn(Observable.just(objectMapper.readTree(noErrsJson)));
+
+    LimitOrder order =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("0.001"),
+            CurrencyPair.BTC_USDT,
+            "1852454420",
+            new Date(),
+            new BigDecimal("65000"));
+
+    gateioStreamingTradeService
+        .changeOrder(order)
+        .test()
+        .awaitDone(500, TimeUnit.MILLISECONDS)
+        .assertComplete()
+        .assertValue(-1);
+  }
+
+  @Test
+  void changeOrder_spot_returns_minus_one_when_response_has_no_header() throws Exception {
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.SPOT_ORDER_AMEND_CHANNEL), anyString(), any(LimitOrder.class)))
+        .thenReturn(Observable.just(objectMapper.readTree("{}")));
+
+    LimitOrder order =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("0.001"),
+            CurrencyPair.BTC_USDT,
+            "1852454420",
+            new Date(),
+            new BigDecimal("65000"));
+
+    gateioStreamingTradeService
+        .changeOrder(order)
+        .test()
+        .awaitDone(500, TimeUnit.MILLISECONDS)
+        .assertComplete()
+        .assertValue(-1);
+  }
+
+  @Test
+  void changeOrder_futures_returns_minus_one_when_response_has_no_errs() throws Exception {
+    String noErrsJson =
+        """
+        {
+          "request_id": "req-5",
+          "header": {
+            "status": "400",
+            "channel": "futures.order_amend"
+          },
+          "data": {}
+        }
+        """;
+
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.FUTURES_ORDER_AMEND_CHANNEL), anyString(), any(), any()))
+        .thenReturn(Observable.just(objectMapper.readTree(noErrsJson)));
+
+    LimitOrder order =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("1"),
+            instrumentFuture,
+            "123456",
+            new Date(),
+            new BigDecimal("1686"));
+
+    gateioStreamingTradeService
+        .changeOrder(order)
+        .test()
+        .awaitDone(500, TimeUnit.MILLISECONDS)
+        .assertComplete()
+        .assertValue(-1);
+  }
+
   private GateioWsNotification readNotification(String resourceName) throws IOException {
     return objectMapper.readValue(
         getClass().getClassLoader().getResourceAsStream(resourceName), GateioWsNotification.class);
