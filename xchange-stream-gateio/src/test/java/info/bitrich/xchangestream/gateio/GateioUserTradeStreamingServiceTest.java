@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.currency.CurrencyPair;
+import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.exceptions.ExchangeSecurityException;
@@ -281,6 +282,76 @@ class GateioUserTradeStreamingServiceTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(
             () -> spotAmendMessage(spotAmendOrder(null, "-", new BigDecimal("65000"), null)))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void spot_amend_message_falls_back_to_order_id_for_non_text_user_reference() throws IOException {
+    JsonNode reqParam =
+        MAPPER
+            .readTree(
+                spotAmendMessage(
+                    spotAmendOrder("1852454420", "abc123", new BigDecimal("65000"), null)))
+            .path("payload")
+            .path("req_param");
+
+    assertThat(reqParam.path("order_id").asText()).isEqualTo("1852454420");
+  }
+
+  private String futuresAmendMessage(LimitOrder order) throws IOException {
+    TestableGateioUserTradeStreamingService service =
+        new TestableGateioUserTradeStreamingService(
+            "wss://fx-ws.gateio.ws/v4/ws/usdt", "test-api-secret", exchangeSpecification, true);
+    return service.getSubscribeMessage(
+        Config.FUTURES_ORDER_AMEND_CHANNEL, "req-5", order, new BigDecimal("1"));
+  }
+
+  private static LimitOrder futuresAmendOrder(String id, String userReference) {
+    return new LimitOrder.Builder(OrderType.BID, new FuturesContract("BTC/USDT/PERP"))
+        .id(id)
+        .userReference(userReference)
+        .originalAmount(new BigDecimal("1"))
+        .limitPrice(new BigDecimal("1686"))
+        .build();
+  }
+
+  private JsonNode amendReqParam(String message) throws IOException {
+    return MAPPER.readTree(message).path("payload").path("req_param");
+  }
+
+  @Test
+  void futures_amend_message_prefers_text_user_reference_over_order_id() throws IOException {
+    assertThat(
+            amendReqParam(futuresAmendMessage(futuresAmendOrder("123456", "t-abc123")))
+                .path("order_id")
+                .asText())
+        .isEqualTo("t-abc123");
+  }
+
+  @Test
+  void futures_amend_message_ignores_placeholder_user_reference() throws IOException {
+    assertThat(
+            amendReqParam(futuresAmendMessage(futuresAmendOrder("123456", "-")))
+                .path("order_id")
+                .asText())
+        .isEqualTo("123456");
+  }
+
+  @Test
+  void futures_amend_message_falls_back_to_order_id_for_non_text_user_reference()
+      throws IOException {
+    assertThat(
+            amendReqParam(futuresAmendMessage(futuresAmendOrder("123456", "abc123")))
+                .path("order_id")
+                .asText())
+        .isEqualTo("123456");
+  }
+
+  @Test
+  void futures_amend_message_rejects_order_without_identifier() {
+    assertThatThrownBy(() -> futuresAmendMessage(futuresAmendOrder(null, null)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> futuresAmendMessage(futuresAmendOrder("", "-")))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

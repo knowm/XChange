@@ -134,12 +134,7 @@ public class GateioUserTradeStreamingService extends JsonNettyStreamingService {
       case Config.FUTURES_ORDER_AMEND_CHANNEL:
         {
           LimitOrder limitOrder = (LimitOrder) ArrayUtils.get(args, 1);
-          String id = "";
-          if (limitOrder.getUserReference() != null) {
-            id = limitOrder.getUserReference();
-          } else if (limitOrder.getId() != null) {
-            id = limitOrder.getId();
-          }
+          String id = resolveAmendOrderId(limitOrder);
           String size = null;
           if (limitOrder.getOriginalAmount() != null) {
             BigDecimal contractSize =
@@ -210,17 +205,26 @@ public class GateioUserTradeStreamingService extends JsonNettyStreamingService {
         .build();
   }
 
+  /**
+   * Resolves the identifier Gate.io accepts for an amendment: the custom text, which Gate.io
+   * requires to start with {@code t-} and which {@code GateioAdapters#formatUserReference} always
+   * writes that way, falling back to the exchange order id. Gate.io reports an order placed without
+   * a custom id with the literal text "-", which never starts with {@code t-} and is ignored here.
+   *
+   * @param order the order to amend
+   * @return the identifier to send in {@code order_id}
+   * @throws IllegalArgumentException if the order carries neither a text nor an exchange id
+   */
   private static String resolveAmendOrderId(LimitOrder order) {
     String userReference = order.getUserReference();
-    if (userReference != null && !userReference.isEmpty() && !"-".equals(userReference)) {
+    if (userReference != null && userReference.startsWith("t-")) {
       return userReference;
     }
     String orderId = order.getId();
     if (orderId != null && !orderId.isEmpty()) {
       return orderId;
     }
-    throw new IllegalArgumentException(
-        "Order id or user reference is required to amend a spot order");
+    throw new IllegalArgumentException("Order id or user reference is required to amend an order");
   }
 
   @Override
