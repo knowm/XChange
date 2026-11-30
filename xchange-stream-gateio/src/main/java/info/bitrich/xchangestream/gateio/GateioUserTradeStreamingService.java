@@ -12,6 +12,7 @@ import info.bitrich.xchangestream.gateio.dto.Event;
 import info.bitrich.xchangestream.gateio.dto.request.GateioWsUserTradeRequest;
 import info.bitrich.xchangestream.gateio.dto.request.payload.EmptyPayload;
 import info.bitrich.xchangestream.gateio.dto.request.userTradePayload.GateioLoginRequest;
+import info.bitrich.xchangestream.gateio.dto.request.userTradePayload.GateioWsAmendOrderSpot;
 import info.bitrich.xchangestream.gateio.dto.request.userTradePayload.GateioWsOrderPayload;
 import info.bitrich.xchangestream.gateio.dto.response.wsPlaceOrder.GateioWsAmendOrderFuture;
 import info.bitrich.xchangestream.gateio.dto.response.wsPlaceOrder.GateioWsCancelOrder;
@@ -157,6 +158,17 @@ public class GateioUserTradeStreamingService extends JsonNettyStreamingService {
                   .build();
           break;
         }
+      case Config.SPOT_ORDER_AMEND_CHANNEL:
+        {
+          GateioWsAmendOrderSpot reqParam =
+              toGateioWsAmendOrderSpot((LimitOrder) ArrayUtils.get(args, 1));
+          payload =
+              GateioWsOrderPayload.<GateioWsAmendOrderSpot>builder()
+                  .reqId(reqId)
+                  .reqParam(reqParam)
+                  .build();
+          break;
+        }
       case Config.FUTURES_ORDER_PLACE_CHANNEL:
         {
           GateioFuturesOrderRequest reqParam;
@@ -180,6 +192,35 @@ public class GateioUserTradeStreamingService extends JsonNettyStreamingService {
     }
     request.setPayload(payload);
     return request;
+  }
+
+  private static GateioWsAmendOrderSpot toGateioWsAmendOrderSpot(LimitOrder order) {
+    String price = order.getLimitPrice() == null ? null : order.getLimitPrice().toPlainString();
+    String amount =
+        order.getOriginalAmount() == null ? null : order.getOriginalAmount().toPlainString();
+    if (price == null && amount == null) {
+      throw new IllegalArgumentException(
+          "Either price or amount is required to amend a spot order");
+    }
+    return GateioWsAmendOrderSpot.builder()
+        .orderId(resolveAmendOrderId(order))
+        .currencyPair(GateioAdapters.toGateioInstrument(order.getInstrument()))
+        .price(price)
+        .amount(amount)
+        .build();
+  }
+
+  private static String resolveAmendOrderId(LimitOrder order) {
+    String userReference = order.getUserReference();
+    if (userReference != null && !userReference.isEmpty() && !"-".equals(userReference)) {
+      return userReference;
+    }
+    String orderId = order.getId();
+    if (orderId != null && !orderId.isEmpty()) {
+      return orderId;
+    }
+    throw new IllegalArgumentException(
+        "Order id or user reference is required to amend a spot order");
   }
 
   @Override

@@ -22,6 +22,7 @@ public final class Config {
   public static final String SPOT_USER_ORDERS_CHANNEL = "spot.orders";
   public static final String SPOT_ORDER_PLACE_CHANNEL = "spot.order_place";
   public static final String SPOT_ORDER_CANCEL_CHANNEL = "spot.order_cancel";
+  public static final String SPOT_ORDER_AMEND_CHANNEL = "spot.order_amend";
   public static final String SPOT_TRADES_CHANNEL = "spot.trades";
   public static final String SPOT_TICKERS_CHANNEL = "spot.tickers";
   public static final String SPOT_BALANCES_CHANNEL = "spot.balances";
