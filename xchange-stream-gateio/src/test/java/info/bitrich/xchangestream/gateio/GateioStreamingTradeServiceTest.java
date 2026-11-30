@@ -668,6 +668,14 @@ class GateioStreamingTradeServiceTest {
     testObserver.assertValue(-1);
   }
 
+  @Test
+  void spot_cancels_are_limited_separately_from_futures_cancels() {
+    assertThat(GateioStreamingTradeService.cancelRateLimiterName(CurrencyPair.BTC_USDT))
+        .isEqualTo(GateioResilience.WS_CANCEL_ORDER);
+    assertThat(GateioStreamingTradeService.cancelRateLimiterName(instrumentFuture))
+        .isEqualTo(GateioResilience.WS_FUTURES_CANCEL_ORDER);
+  }
+
   private GateioWsNotification readNotification(String resourceName) throws IOException {
     return objectMapper.readValue(
         getClass().getClassLoader().getResourceAsStream(resourceName), GateioWsNotification.class);

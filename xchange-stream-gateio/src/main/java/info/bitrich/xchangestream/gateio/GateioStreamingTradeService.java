@@ -1,8 +1,9 @@
 package info.bitrich.xchangestream.gateio;
 
 import static info.bitrich.xchangestream.gateio.config.Config.*;
-import static org.knowm.xchange.gateio.GateioResilience.CANCEL_ORDER;
-import static org.knowm.xchange.gateio.GateioResilience.PLACE_ORDER;
+import static org.knowm.xchange.gateio.GateioResilience.WS_CANCEL_ORDER;
+import static org.knowm.xchange.gateio.GateioResilience.WS_FUTURES_CANCEL_ORDER;
+import static org.knowm.xchange.gateio.GateioResilience.WS_PLACE_ORDER;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -196,7 +197,7 @@ public class GateioStreamingTradeService implements StreamingTradeService {
                           }
                         }))
         .compose(
-            RateLimiterOperator.of(resilienceRegistries.rateLimiters().rateLimiter(PLACE_ORDER)))
+            RateLimiterOperator.of(resilienceRegistries.rateLimiters().rateLimiter(WS_PLACE_ORDER)))
         .firstElement()
         .toSingle();
   }
@@ -248,7 +249,9 @@ public class GateioStreamingTradeService implements StreamingTradeService {
         return observable
             .compose(
                 RateLimiterOperator.of(
-                    resilienceRegistries.rateLimiters().rateLimiter((CANCEL_ORDER))))
+                    resilienceRegistries
+                        .rateLimiters()
+                        .rateLimiter(cancelRateLimiterName(instrument))))
             .firstElement()
             .toSingle();
       } else throw new IllegalArgumentException("id or instrument is empty");
@@ -286,11 +289,19 @@ public class GateioStreamingTradeService implements StreamingTradeService {
       return observable
           .compose(
               RateLimiterOperator.of(
-                  resilienceRegistries.rateLimiters().rateLimiter((PLACE_ORDER))))
+                  resilienceRegistries.rateLimiters().rateLimiter((WS_PLACE_ORDER))))
           .firstElement()
           .toSingle();
     } else {
       throw new UnsupportedOperationException("Only future market orders are supported");
     }
+  }
+
+  /**
+   * Gate.io counts WebSocket cancellations separately from the REST ones and allows noticeably more
+   * futures cancellations per second than spot ones, so each of them gets its own limiter.
+   */
+  static String cancelRateLimiterName(Instrument instrument) {
+    return instrument instanceof FuturesContract ? WS_FUTURES_CANCEL_ORDER : WS_CANCEL_ORDER;
   }
 }
