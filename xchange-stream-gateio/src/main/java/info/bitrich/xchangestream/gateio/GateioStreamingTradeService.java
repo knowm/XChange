@@ -12,7 +12,6 @@ import info.bitrich.xchangestream.core.StreamingTradeService;
 import info.bitrich.xchangestream.gateio.config.Config;
 import info.bitrich.xchangestream.gateio.config.IdGenerator;
 import info.bitrich.xchangestream.gateio.dto.GateioUserTradeWsResponse;
-import info.bitrich.xchangestream.gateio.dto.request.userTradePayload.GateioWsAmendOrderSpot;
 import info.bitrich.xchangestream.gateio.dto.request.userTradePayload.GateioWsOrderPayload;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioSingleOrderFuturesNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioSingleOrderSpotNotification;
@@ -298,16 +297,18 @@ public class GateioStreamingTradeService implements StreamingTradeService {
 
   /**
    * Maps an {@code order_amend} notification to an operation result code and charges the rate
-   * limiter of the transport that counts the request.
+   * limiter of the transport that counts the request. Only the response header and {@code
+   * data.errs} are read, so the type of {@code data.result} stays unknown, exactly as in {@link
+   * #placeOrder}.
    */
   private Single<Integer> toAmendResult(
       Observable<JsonNode> notifications, String rateLimiterName) {
     return notifications
         .flatMap(
             node -> {
-              TypeReference<GateioUserTradeWsResponse<GateioWsOrderPayload<GateioWsAmendOrderSpot>>>
-                  typeReference = new TypeReference<>() {};
-              GateioUserTradeWsResponse<GateioWsOrderPayload<GateioWsAmendOrderSpot>> response =
+              TypeReference<GateioUserTradeWsResponse<GateioWsOrderPayload<?>>> typeReference =
+                  new TypeReference<>() {};
+              GateioUserTradeWsResponse<GateioWsOrderPayload<?>> response =
                   mapper.treeToValue(node, typeReference);
               if (response != null && response.getHeader().getStatus().equals("200")) {
                 return Observable.just(0);

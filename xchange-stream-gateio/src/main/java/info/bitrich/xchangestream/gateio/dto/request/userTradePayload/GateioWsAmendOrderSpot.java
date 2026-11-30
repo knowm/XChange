@@ -8,8 +8,8 @@ import lombok.NoArgsConstructor;
 import lombok.extern.jackson.Jacksonized;
 
 /**
- * The `req_param` payload of the `spot.order_amend` WebSocket channel, mirroring the `OrderPatch`
- * body of {@code PATCH /spot/orders/{order_id}}.
+ * The {@code req_param} payload of the {@code spot.order_amend} WebSocket channel, mirroring the
+ * {@code OrderPatch} body of {@code PATCH /spot/orders/{order_id}}.
  *
  * <p>{@code amount} is the new total quantity of the order, not the unfilled part and not a delta.
  * A value below the already filled quantity makes Gate.io cancel the order. Only {@code price} or

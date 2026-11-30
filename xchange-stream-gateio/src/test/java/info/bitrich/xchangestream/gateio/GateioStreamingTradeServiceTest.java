@@ -762,6 +762,46 @@ class GateioStreamingTradeServiceTest {
   }
 
   @Test
+  void changeOrder_spot_maps_unknown_error_label() throws Exception {
+    String errorJson =
+        """
+        {
+          "request_id": "req-4",
+          "header": {
+            "status": "400",
+            "channel": "spot.order_amend"
+          },
+          "data": {
+            "errs": {
+              "label": "ORDER_NOT_FOUND",
+              "message": "Not order found by id"
+            }
+          }
+        }
+        """;
+    JsonNode errorNode = objectMapper.readTree(errorJson);
+
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.SPOT_ORDER_AMEND_CHANNEL), anyString(), any(LimitOrder.class)))
+        .thenReturn(Observable.just(errorNode));
+
+    LimitOrder order =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("0.001"),
+            CurrencyPair.BTC_USDT,
+            "1852454420",
+            new Date(),
+            new BigDecimal("65000"));
+    Single<Integer> single = gateioStreamingTradeService.changeOrder(order);
+
+    TestObserver<Integer> testObserver = single.test();
+    testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
+    testObserver.assertComplete();
+    testObserver.assertValue(-1);
+  }
+
+  @Test
   void changeOrder_spot_consumes_the_ws_place_order_quota() throws Exception {
     ResilienceRegistries spotRegistries = GateioResilience.createRegistries(false);
     GateioStreamingTradeService spotTradeService =
