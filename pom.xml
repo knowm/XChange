@@ -167,7 +167,7 @@
         <version.maven-site-plugin>3.22.0</version.maven-site-plugin>
         <version.maven-source-plugin>3.4.0</version.maven-source-plugin>
         <version.maven-surefire-plugin>3.6.1</version.maven-surefire-plugin>
-        <version.mockito>5.24.0</version.mockito>
+        <version.mockito>5.25.0</version.mockito>
         <version.netty>4.2.21.Final</version.netty>
         <version.nimbus-jose-jwt>10.10</version.nimbus-jose-jwt>
         <version.qos.logback>1.6.8</version.qos.logback>
