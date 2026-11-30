@@ -13,6 +13,7 @@ import info.bitrich.xchangestream.gateio.dto.response.GateioWsNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioMultipleOrderFuturesNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioMultipleOrderSpotNotification;
 import info.bitrich.xchangestream.gateio.dto.response.usertrade.GateioMultipleUserTradeNotification;
+import io.github.resilience4j.ratelimiter.RateLimiter;
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.observers.TestObserver;
@@ -29,6 +30,7 @@ import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.knowm.xchange.client.ResilienceRegistries;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.derivative.FuturesContract;
@@ -674,6 +676,177 @@ class GateioStreamingTradeServiceTest {
         .isEqualTo(GateioResilience.WS_CANCEL_ORDER);
     assertThat(GateioStreamingTradeService.cancelRateLimiterName(instrumentFuture))
         .isEqualTo(GateioResilience.WS_FUTURES_CANCEL_ORDER);
+  }
+
+  @Test
+  void changeOrder_spot_returns_zero_on_success() throws Exception {
+    String amendJson =
+        """
+        {
+          "request_id": "req-4",
+          "header": {
+            "status": "200",
+            "channel": "spot.order_amend"
+          },
+          "data": {
+            "result": {
+              "id": "1852454420",
+              "currency_pair": "BTC_USDT",
+              "price": "65000",
+              "amount": "0.001",
+              "status": "open"
+            }
+          }
+        }
+        """;
+    JsonNode amendNode = objectMapper.readTree(amendJson);
+
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.SPOT_ORDER_AMEND_CHANNEL), anyString(), any(LimitOrder.class)))
+        .thenReturn(Observable.just(amendNode));
+
+    LimitOrder order =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("0.001"),
+            CurrencyPair.BTC_USDT,
+            "1852454420",
+            new Date(),
+            new BigDecimal("65000"));
+    Single<Integer> single = gateioStreamingTradeService.changeOrder(order);
+
+    TestObserver<Integer> testObserver = single.test();
+    testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
+    testObserver.assertComplete();
+    testObserver.assertValue(0);
+  }
+
+  @Test
+  void changeOrder_spot_maps_error_label() throws Exception {
+    String errorJson =
+        """
+        {
+          "request_id": "req-4",
+          "header": {
+            "status": "400",
+            "channel": "spot.order_amend"
+          },
+          "data": {
+            "errs": {
+              "label": "INSUFFICIENT_AVAILABLE",
+              "message": "Insufficient balance"
+            }
+          }
+        }
+        """;
+    JsonNode errorNode = objectMapper.readTree(errorJson);
+
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.SPOT_ORDER_AMEND_CHANNEL), anyString(), any(LimitOrder.class)))
+        .thenReturn(Observable.just(errorNode));
+
+    LimitOrder order =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("0.001"),
+            CurrencyPair.BTC_USDT,
+            "1852454420",
+            new Date(),
+            new BigDecimal("65000"));
+    Single<Integer> single = gateioStreamingTradeService.changeOrder(order);
+
+    TestObserver<Integer> testObserver = single.test();
+    testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
+    testObserver.assertComplete();
+    testObserver.assertValue(1);
+  }
+
+  @Test
+  void changeOrder_spot_consumes_the_ws_place_order_quota() throws Exception {
+    ResilienceRegistries spotRegistries = GateioResilience.createRegistries(false);
+    GateioStreamingTradeService spotTradeService =
+        new GateioStreamingTradeService(
+            gateioStreamingService,
+            exchangeMetaData,
+            gateioUserTradeStreamingService,
+            spotRegistries,
+            ws_timeout);
+    RateLimiter wsPlaceOrder =
+        spotRegistries.rateLimiters().rateLimiter(GateioResilience.WS_PLACE_ORDER);
+    assertThat(wsPlaceOrder.getMetrics().getAvailablePermissions()).isEqualTo(10);
+
+    String amendJson =
+        """
+        {
+          "request_id": "req-4",
+          "header": {
+            "status": "200",
+            "channel": "spot.order_amend"
+          },
+          "data": {
+            "result": {
+              "id": "1852454420",
+              "currency_pair": "BTC_USDT"
+            }
+          }
+        }
+        """;
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.SPOT_ORDER_AMEND_CHANNEL), anyString(), any(LimitOrder.class)))
+        .thenReturn(Observable.just(objectMapper.readTree(amendJson)));
+
+    LimitOrder order =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("0.001"),
+            CurrencyPair.BTC_USDT,
+            "1852454420",
+            new Date(),
+            new BigDecimal("65000"));
+    spotTradeService.changeOrder(order).test().awaitDone(500, TimeUnit.MILLISECONDS);
+
+    assertThat(wsPlaceOrder.getMetrics().getAvailablePermissions()).isEqualTo(9);
+  }
+
+  @Test
+  void changeOrder_futures_returns_zero_on_success() throws Exception {
+    String amendJson =
+        """
+        {
+          "request_id": "req-5",
+          "header": {
+            "status": "200",
+            "channel": "futures.order_amend"
+          },
+          "data": {
+            "result": {
+              "id": 123456,
+              "contract": "ETH_USDT",
+              "size": 1
+            }
+          }
+        }
+        """;
+    JsonNode amendNode = objectMapper.readTree(amendJson);
+
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.FUTURES_ORDER_AMEND_CHANNEL), anyString(), any(), any()))
+        .thenReturn(Observable.just(amendNode));
+
+    LimitOrder order =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("1"),
+            instrumentFuture,
+            "123456",
+            new Date(),
+            new BigDecimal("1686"));
+    Single<Integer> single = gateioStreamingTradeService.changeOrder(order);
+
+    TestObserver<Integer> testObserver = single.test();
+    testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
+    testObserver.assertComplete();
+    testObserver.assertValue(0);
   }
 
   private GateioWsNotification readNotification(String resourceName) throws IOException {

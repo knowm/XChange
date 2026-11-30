@@ -12,6 +12,7 @@ import info.bitrich.xchangestream.core.StreamingTradeService;
 import info.bitrich.xchangestream.gateio.config.Config;
 import info.bitrich.xchangestream.gateio.config.IdGenerator;
 import info.bitrich.xchangestream.gateio.dto.GateioUserTradeWsResponse;
+import info.bitrich.xchangestream.gateio.dto.request.userTradePayload.GateioWsAmendOrderSpot;
 import info.bitrich.xchangestream.gateio.dto.request.userTradePayload.GateioWsOrderPayload;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioSingleOrderFuturesNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioSingleOrderSpotNotification;
@@ -37,7 +38,6 @@ import org.knowm.xchange.dto.trade.UserTrade;
 import org.knowm.xchange.gateio.GateioErrorAdapter;
 import org.knowm.xchange.gateio.dto.GateioException;
 import org.knowm.xchange.gateio.dto.trade.GateioCancelOrderParams;
-import org.knowm.xchange.gateio.dto.trade.GateioFuturesOrderRequest;
 import org.knowm.xchange.instrument.Instrument;
 import org.knowm.xchange.service.trade.params.CancelOrderParams;
 import org.knowm.xchange.service.trade.params.DefaultCancelOrderByInstrumentAndIdParams;
@@ -260,41 +260,69 @@ public class GateioStreamingTradeService implements StreamingTradeService {
     }
   }
 
+  /**
+   * Amends an existing order over the Gate.io {@code *.order_amend} WebSocket channels.
+   *
+   * <p>For a spot order {@code amount} is the new total quantity of the order, not the unfilled
+   * part and not a delta: Gate.io cancels the order when the new quantity is below the already
+   * filled one, while reducing the quantity alone keeps the position in the queue. Changing the
+   * price (or increasing the quantity) moves the order to the end of the new price level.
+   *
+   * <p>The order is addressed by its user reference (the Gate.io {@code text} field), falling back
+   * to the exchange order ID; Gate.io resolves a user reference only while the order is open.
+   *
+   * <p>Unlike {@link #placeLimitOrder(LimitOrder, Object...)}, the returned single has no response
+   * timeout: it completes when the exchange answers the amendment.
+   *
+   * @param order the order to amend, carrying the new price and/or the new total amount
+   * @param args unused
+   * @return {@code 0} when the amendment was accepted, otherwise a code from {@link
+   *     GateioErrorLabels}
+   */
   @Override
   public Single<Integer> changeOrder(LimitOrder order, Object... args) {
     String reqId = IdGenerator.getInstance().requestIdTimeMicroseconds();
     if (order.getInstrument() instanceof FuturesContract) {
       BigDecimal contractValue =
           exchangeMetaData.getInstruments().get(order.getInstrument()).getContractValue();
-      Observable<Integer> observable =
-          userTradeStreamingService
-              .subscribeChannel(FUTURES_ORDER_AMEND_CHANNEL, reqId, order, contractValue)
-              .flatMap(
-                  node -> {
-                    TypeReference<
-                            GateioUserTradeWsResponse<
-                                GateioWsOrderPayload<GateioFuturesOrderRequest>>>
-                        typeReference = new TypeReference<>() {};
-                    GateioUserTradeWsResponse<GateioWsOrderPayload<GateioFuturesOrderRequest>>
-                        response = mapper.treeToValue(node, typeReference);
-                    if (response != null && response.getHeader().getStatus().equals("200")) {
-                      return Observable.just(0);
-                    } else {
-                      assert response != null;
-                      LOG.info("Error changing order: {}", response.getData().getErrs());
-                      return Observable.just(
-                          GateioErrorLabels.convert(response.getData().getErrs().getLabel()));
-                    }
-                  });
-      return observable
-          .compose(
-              RateLimiterOperator.of(
-                  resilienceRegistries.rateLimiters().rateLimiter((WS_PLACE_ORDER))))
-          .firstElement()
-          .toSingle();
+      return toAmendResult(
+          userTradeStreamingService.subscribeChannel(
+              FUTURES_ORDER_AMEND_CHANNEL, reqId, order, contractValue),
+          WS_PLACE_ORDER);
     } else {
-      throw new UnsupportedOperationException("Only future market orders are supported");
+      return toAmendResult(
+          userTradeStreamingService.subscribeChannel(SPOT_ORDER_AMEND_CHANNEL, reqId, order),
+          WS_PLACE_ORDER);
     }
+  }
+
+  /**
+   * Maps an {@code order_amend} notification to an operation result code and charges the rate
+   * limiter of the transport that counts the request.
+   */
+  private Single<Integer> toAmendResult(
+      Observable<JsonNode> notifications, String rateLimiterName) {
+    return notifications
+        .flatMap(
+            node -> {
+              TypeReference<GateioUserTradeWsResponse<GateioWsOrderPayload<GateioWsAmendOrderSpot>>>
+                  typeReference = new TypeReference<>() {};
+              GateioUserTradeWsResponse<GateioWsOrderPayload<GateioWsAmendOrderSpot>> response =
+                  mapper.treeToValue(node, typeReference);
+              if (response != null && response.getHeader().getStatus().equals("200")) {
+                return Observable.just(0);
+              } else {
+                assert response != null;
+                LOG.info("Error changing order: {}", response.getData().getErrs());
+                return Observable.just(
+                    GateioErrorLabels.convert(response.getData().getErrs().getLabel()));
+              }
+            })
+        .compose(
+            RateLimiterOperator.of(
+                resilienceRegistries.rateLimiters().rateLimiter(rateLimiterName)))
+        .firstElement()
+        .toSingle();
   }
 
   /**
