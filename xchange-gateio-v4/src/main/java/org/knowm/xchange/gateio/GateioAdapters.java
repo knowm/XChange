@@ -258,21 +258,6 @@ public class GateioAdapters {
     return result;
   }
 
-  /**
-   * Gate.io marks an order that was placed without a custom ID with the literal text "-" in its
-   * {@code text} field, and adapters copy that value into {@code LimitOrder.userReference} as is.
-   * Such a value is not a usable order reference, so it is treated as absent.
-   *
-   * @param userReference the user reference (the Gate.io {@code text} field) of an order
-   * @return the reference itself when it carries a real custom ID, otherwise {@code null}
-   */
-  public static String normalizeUserReference(String userReference) {
-    if (userReference == null || userReference.isEmpty() || "-".equals(userReference)) {
-      return null;
-    }
-    return userReference;
-  }
-
   public static GateioFuturesOrderRequest toGateioFuturesOrder(
       LimitOrder limitOrder, BigDecimal contractValue) {
     var builder = GateioFuturesOrderRequest.builder();

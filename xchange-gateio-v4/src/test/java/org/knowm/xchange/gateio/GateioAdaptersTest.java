@@ -19,15 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GateioAdaptersTest {
 
   @Test
-  void normalizeUserReferenceTreatsPlaceholderAsMissing() {
-    // Gate.io reports "no custom id" as the literal text "-"
-    assertThat(GateioAdapters.normalizeUserReference("-")).isNull();
-    assertThat(GateioAdapters.normalizeUserReference("")).isNull();
-    assertThat(GateioAdapters.normalizeUserReference(null)).isNull();
-    assertThat(GateioAdapters.normalizeUserReference("t-abc123")).isEqualTo("t-abc123");
-  }
-
-  @Test
   void toCandleStickDataSpotFutures() throws Exception {
     try (InputStream is = getClass().getResourceAsStream("/__files/api_v4_futures_candlesticks.json")) {
       assertThat(is).isNotNull();

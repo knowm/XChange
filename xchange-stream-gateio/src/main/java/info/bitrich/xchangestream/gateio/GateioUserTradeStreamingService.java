@@ -135,10 +135,8 @@ public class GateioUserTradeStreamingService extends JsonNettyStreamingService {
         {
           LimitOrder limitOrder = (LimitOrder) ArrayUtils.get(args, 1);
           String id = "";
-          String userReference =
-              GateioAdapters.normalizeUserReference(limitOrder.getUserReference());
-          if (userReference != null) {
-            id = userReference;
+          if (limitOrder.getUserReference() != null) {
+            id = limitOrder.getUserReference();
           } else if (limitOrder.getId() != null) {
             id = limitOrder.getId();
           }
@@ -213,8 +211,8 @@ public class GateioUserTradeStreamingService extends JsonNettyStreamingService {
   }
 
   private static String resolveAmendOrderId(LimitOrder order) {
-    String userReference = GateioAdapters.normalizeUserReference(order.getUserReference());
-    if (userReference != null) {
+    String userReference = order.getUserReference();
+    if (userReference != null && !userReference.isEmpty() && !"-".equals(userReference)) {
       return userReference;
     }
     String orderId = order.getId();
