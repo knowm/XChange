@@ -124,8 +124,11 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
     // Example channel name key: spot.order_book-BTC/USDT
     if (!channels.containsKey(uniqueChannelName) && !subscriptions.containsKey(uniqueChannelName)) {
 
-      // subscribe
-      Observable<GateioWsNotification> observable = super.subscribeChannel(channelName, args);
+      // subscribe, and forget the cached stream once it terminates so that a later request for the
+      // same channel can subscribe again instead of reusing a failed stream
+      Observable<GateioWsNotification> observable =
+          super.subscribeChannel(channelName, args)
+              .doOnError(throwable -> subscriptions.remove(uniqueChannelName));
 
       // cache channel subscribtion
       subscriptions.put(uniqueChannelName, observable);
@@ -362,6 +365,11 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
       instrumentName = instrumentName.substring(0, levelSeparator);
     }
     if (!instrumentName.contains("_")) {
+      return null;
+    }
+    if (channelNode.asText().startsWith("futures.")) {
+      // A futures acknowledgement carries only the currency pair, while the subscription key holds
+      // the contract (e.g. futures.obu-BTC/USDT:PERP), so the key cannot be resolved here
       return null;
     }
     return channelNode.asText()

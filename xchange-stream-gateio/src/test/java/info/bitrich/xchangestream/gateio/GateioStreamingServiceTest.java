@@ -8,15 +8,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import info.bitrich.xchangestream.gateio.config.Config;
 import info.bitrich.xchangestream.gateio.dto.response.GateioWsNotification;
+import io.reactivex.rxjava3.core.Observable;
 import java.io.IOException;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.currency.CurrencyPair;
+import org.knowm.xchange.instrument.Instrument;
 
 class GateioStreamingServiceTest {
   static ExchangeSpecification exchangeSpecification =
@@ -139,6 +142,31 @@ class GateioStreamingServiceTest {
             + "\"payload\":[\"!all\"],\"error\":{\"code\":4,\"message\":\"Authentication fail\"}}");
 
     assertThat(service.errors).isEmpty();
+  }
+
+  @Test
+  void subscribe_failure_from_a_futures_channel_is_only_logged() throws Exception {
+    RecordingService service = new RecordingService(exchangeSpecification);
+
+    service.messageHandler(
+        "{\"time\":1796250699,\"channel\":\"futures.obu\",\"event\":\"subscribe\","
+            + "\"payload\":[\"ob.BTC_USDT.100\"],"
+            + "\"error\":{\"code\":2,\"message\":\"unsupported order book level: 100\"}}");
+
+    assertThat(service.errors).isEmpty();
+  }
+
+  @Test
+  void a_failed_subscription_is_not_reused_for_the_next_request() throws Exception {
+    Instrument instrumentSol = new CurrencyPair("SOL", "USDT");
+    Observable<GateioWsNotification> first =
+        gateioStreamingService.subscribeChannel("spot.obu", instrumentSol, 50);
+    first.test().await(1, TimeUnit.SECONDS);
+
+    Observable<GateioWsNotification> second =
+        gateioStreamingService.subscribeChannel("spot.obu", instrumentSol, 400);
+
+    assertThat(second).isNotSameAs(first);
   }
 
   private static class RecordingService extends GateioStreamingService {
