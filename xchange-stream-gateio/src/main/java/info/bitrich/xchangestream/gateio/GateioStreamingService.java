@@ -38,6 +38,7 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.Validate;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.currency.CurrencyPair;
+import org.knowm.xchange.gateio.config.converter.StringToCurrencyPairConverter;
 import org.knowm.xchange.instrument.Instrument;
 
 @Slf4j
@@ -294,6 +295,7 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
       JsonNode jsonNode = objectMapper.readTree(message);
       String event = jsonNode.path("event") != null ? jsonNode.path("event").asText() : "";
       if (!"update".equals(event)) {
+        handleSubscriptionAck(jsonNode);
         return;
       }
 
@@ -318,6 +320,53 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
     } catch (IOException e) {
       log.error("Error parsing incoming message to JSON: {}", message);
     }
+  }
+
+  /**
+   * Reports a rejected subscribe or unsubscribe request to the subscription it belongs to, instead
+   * of dropping the acknowledgement.
+   *
+   * @param ack the acknowledgement received from Gate.io
+   */
+  private void handleSubscriptionAck(JsonNode ack) {
+    JsonNode error = ack.path("error");
+    if (error.isMissingNode() || error.isNull()) {
+      return;
+    }
+    String uniqueChannelName = getUniqueChannelNameFromAck(ack);
+    if (uniqueChannelName == null) {
+      log.error("Subscription to {} rejected: {}", ack.path("channel").asText(), error);
+      return;
+    }
+    log.error("Subscription to {} rejected: {}", uniqueChannelName, error);
+    handleChannelError(uniqueChannelName, new IOException("Subscription rejected: " + error));
+  }
+
+  /**
+   * Resolves the subscription key an acknowledgement belongs to, e.g. {@code spot.obu-SOL/USDT} for
+   * the payload {@code ["ob.SOL_USDT.100"]}.
+   *
+   * @param ack the acknowledgement received from Gate.io
+   * @return the subscription key, or null when the payload carries no instrument
+   */
+  private static String getUniqueChannelNameFromAck(JsonNode ack) {
+    JsonNode channelNode = ack.path("channel");
+    JsonNode payload = ack.path("payload");
+    if (channelNode.isMissingNode() || !payload.isArray() || payload.isEmpty()) {
+      return null;
+    }
+    String parameter = payload.get(0).asText();
+    String instrumentName = parameter.startsWith("ob.") ? parameter.substring(3) : parameter;
+    int levelSeparator = instrumentName.lastIndexOf('.');
+    if (levelSeparator > 0) {
+      instrumentName = instrumentName.substring(0, levelSeparator);
+    }
+    if (!instrumentName.contains("_")) {
+      return null;
+    }
+    return channelNode.asText()
+        + Config.CHANNEL_NAME_DELIMITER
+        + new StringToCurrencyPairConverter().convert(instrumentName);
   }
 
   @Override

@@ -9,6 +9,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import info.bitrich.xchangestream.gateio.config.Config;
 import info.bitrich.xchangestream.gateio.dto.response.GateioWsNotification;
 import java.io.IOException;
+import java.util.AbstractMap;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.ExchangeSpecification;
@@ -96,6 +100,59 @@ class GateioStreamingServiceTest {
     GateioWsNotification notification = readNotification("unsubscribe.event.json");
     String actual = gateioStreamingService.getChannelNameFromMessage(notification);
     assertThat(actual).isEqualTo("spot.trades");
+  }
+
+  @Test
+  void subscribe_failure_is_reported_to_the_subscription() throws Exception {
+    RecordingService service = new RecordingService(exchangeSpecification);
+
+    service.messageHandler(
+        "{\"time\":1796250699,\"channel\":\"spot.obu\",\"event\":\"subscribe\","
+            + "\"payload\":[\"ob.SOL_USDT.100\"],"
+            + "\"error\":{\"code\":2,\"message\":\"unsupported order book level: 100\"},"
+            + "\"result\":{\"status\":\"fail\"}}");
+
+    assertThat(service.errors).hasSize(1);
+    assertThat(service.errors.get(0).getKey()).isEqualTo("spot.obu-SOL/USDT");
+    assertThat(service.errors.get(0).getValue())
+        .hasMessageContaining("unsupported order book level: 100");
+  }
+
+  @Test
+  void successful_subscribe_ack_is_not_reported_as_an_error() throws Exception {
+    RecordingService service = new RecordingService(exchangeSpecification);
+
+    service.messageHandler(
+        "{\"time\":1796250699,\"channel\":\"spot.obu\",\"event\":\"subscribe\","
+            + "\"payload\":[\"ob.SOL_USDT.400\"],\"error\":null,"
+            + "\"result\":{\"status\":\"success\"}}");
+
+    assertThat(service.errors).isEmpty();
+  }
+
+  @Test
+  void subscribe_ack_without_an_instrument_does_not_break_the_message_handler() throws Exception {
+    RecordingService service = new RecordingService(exchangeSpecification);
+
+    service.messageHandler(
+        "{\"time\":1796250699,\"channel\":\"spot.orders\",\"event\":\"subscribe\","
+            + "\"payload\":[\"!all\"],\"error\":{\"code\":4,\"message\":\"Authentication fail\"}}");
+
+    assertThat(service.errors).isEmpty();
+  }
+
+  private static class RecordingService extends GateioStreamingService {
+
+    private final List<Map.Entry<String, Throwable>> errors = new ArrayList<>();
+
+    RecordingService(ExchangeSpecification exchangeSpecification) {
+      super("", null, null, exchangeSpecification, false);
+    }
+
+    @Override
+    protected void handleChannelError(String channel, Throwable t) {
+      errors.add(new AbstractMap.SimpleEntry<>(channel, t));
+    }
   }
 
   private GateioWsNotification readNotification(String resourceName) throws IOException {
