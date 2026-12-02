@@ -50,13 +50,28 @@ public class GateioStreamingMarketDataService implements StreamingMarketDataServ
     this.streamingExchange = streamingExchange;
   }
 
+  /**
+   * Subscribes to the incremental order book channel: {@code spot.obu} for a currency pair, {@code
+   * futures.obu} for a futures contract.
+   *
+   * @param instrument currency pair or futures contract
+   * @param args order book level: {@link Integer}. The Gate.io spot channel accepts only the levels
+   *     in {@link Config#SPOT_ORDERBOOKV2_LEVELS}; any other value is rejected with {@link
+   *     IllegalArgumentException}. Defaults: {@link Config#SPOT_ORDERBOOKV2_DEFAULT_LEVEL} for
+   *     spot, {@link #MAX_DEPTH_DEFAULT} for futures.
+   */
   @Override
   public Observable<OrderBook> getOrderBook(Instrument instrument, Object... args) {
-    Integer orderBookLevel = (Integer) ArrayUtils.get(args, 0, MAX_DEPTH_DEFAULT);
+    boolean isFutures = instrument instanceof FuturesContract;
+    Integer orderBookLevel =
+        (Integer)
+            ArrayUtils.get(
+                args, 0, isFutures ? MAX_DEPTH_DEFAULT : Config.SPOT_ORDERBOOKV2_DEFAULT_LEVEL);
+    if (!isFutures) {
+      validateSpotOrderBookLevel(orderBookLevel);
+    }
     String channelName =
-        (instrument instanceof FuturesContract)
-            ? Config.FUTURES_ORDERBOOKV2_CHANNEL
-            : Config.SPOT_ORDERBOOKV2_CHANNEL;
+        isFutures ? Config.FUTURES_ORDERBOOKV2_CHANNEL : Config.SPOT_ORDERBOOKV2_CHANNEL;
     Observable<GateioWsNotification> updates =
         service.subscribeChannel(channelName, instrument, orderBookLevel);
     AtomicLong orderBookUpdateIdPrev = new AtomicLong();
@@ -165,6 +180,19 @@ public class GateioStreamingMarketDataService implements StreamingMarketDataServ
               return Observable.just(
                   new OrderBook(null, new ArrayList<>(), new ArrayList<>(), false));
             });
+  }
+
+  private static void validateSpotOrderBookLevel(Integer orderBookLevel) {
+    if (!Config.SPOT_ORDERBOOKV2_LEVELS.contains(orderBookLevel)) {
+      throw new IllegalArgumentException(
+          "Gate.io channel "
+              + Config.SPOT_ORDERBOOKV2_CHANNEL
+              + " supports order book levels "
+              + Config.SPOT_ORDERBOOKV2_LEVELS
+              + ", but requested: "
+              + orderBookLevel
+              + ". For a 100-level snapshot use getOrderBookLegacy.");
+    }
   }
 
   private static void debugLog(

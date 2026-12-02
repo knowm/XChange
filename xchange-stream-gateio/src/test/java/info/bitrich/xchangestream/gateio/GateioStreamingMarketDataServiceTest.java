@@ -3,6 +3,7 @@ package info.bitrich.xchangestream.gateio;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -240,6 +241,28 @@ class GateioStreamingMarketDataServiceTest {
 
     assertThat(afterUpdate.getBids().get(0).getOriginalAmount()).isEqualByComparingTo("23.961");
     assertThat(afterUpdate.getAsks().get(0).getOriginalAmount()).isEqualByComparingTo("75.692");
+  }
+
+  @Test
+  void rejects_unsupported_spot_order_book_level() {
+    Instrument instrumentSol = new CurrencyPair("SOL", "USDT");
+
+    assertThatThrownBy(() -> gateioStreamingMarketDataService.getOrderBook(instrumentSol, 100))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("spot.obu")
+        .hasMessageContaining("[50, 400]")
+        .hasMessageContaining("100");
+  }
+
+  @Test
+  void spot_order_book_defaults_to_level_50() throws Exception {
+    Instrument instrumentSol = new CurrencyPair("SOL", "USDT");
+    when(gateioStreamingService.subscribeChannel(eq("spot.obu"), eq(instrumentSol), eq(50)))
+        .thenReturn(Observable.empty());
+
+    gateioStreamingMarketDataService.getOrderBook(instrumentSol).test().dispose();
+
+    verify(gateioStreamingService).subscribeChannel("spot.obu", instrumentSol, 50);
   }
 
   @Test

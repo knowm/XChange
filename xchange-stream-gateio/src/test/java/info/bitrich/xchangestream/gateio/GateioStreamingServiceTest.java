@@ -3,6 +3,7 @@ package info.bitrich.xchangestream.gateio;
 import static info.bitrich.xchangestream.core.StreamingExchange.*;
 import static info.bitrich.xchangestream.service.netty.NettyStreamingService.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import info.bitrich.xchangestream.gateio.config.Config;
@@ -11,6 +12,7 @@ import java.io.IOException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.ExchangeSpecification;
+import org.knowm.xchange.currency.CurrencyPair;
 
 class GateioStreamingServiceTest {
   static ExchangeSpecification exchangeSpecification =
@@ -48,6 +50,24 @@ class GateioStreamingServiceTest {
     GateioWsNotification notification = readNotification("spot.obu.update.json");
     String actual = gateioStreamingService.getChannelNameFromMessage(notification);
     assertThat(actual).isEqualTo("spot.obu-SOL/USDT");
+  }
+
+  @Test
+  void subscribe_message_for_spot_obu_carries_the_requested_level() throws Exception {
+    String message =
+        gateioStreamingService.getSubscribeMessage(
+            "spot.obu-SOL/USDT", new CurrencyPair("SOL", "USDT"), 400);
+    assertThat(message).contains("\"channel\":\"spot.obu\"");
+    assertThat(message).contains("\"payload\":[\"ob.SOL_USDT.400\"]");
+  }
+
+  @Test
+  void subscribe_message_rejects_an_unsupported_spot_obu_level() {
+    assertThatThrownBy(
+            () ->
+                gateioStreamingService.getSubscribeMessage(
+                    "spot.obu-SOL/USDT", new CurrencyPair("SOL", "USDT"), 100))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

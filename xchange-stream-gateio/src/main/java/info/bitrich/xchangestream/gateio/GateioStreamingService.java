@@ -202,6 +202,12 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
           CurrencyPair currencyPair = (CurrencyPair) ArrayUtils.get(args, 0);
           Integer orderBookLevel = (Integer) ArrayUtils.get(args, 1);
           Validate.noNullElements(new Object[] {currencyPair, orderBookLevel});
+          Validate.isTrue(
+              Config.SPOT_ORDERBOOKV2_LEVELS.contains(orderBookLevel),
+              "Gate.io channel %s supports order book levels %s, but requested: %s",
+              Config.SPOT_ORDERBOOKV2_CHANNEL,
+              Config.SPOT_ORDERBOOKV2_LEVELS,
+              orderBookLevel);
           payload =
               OrderBookV2RequestPayload.builder()
                   .instrument(currencyPair)
