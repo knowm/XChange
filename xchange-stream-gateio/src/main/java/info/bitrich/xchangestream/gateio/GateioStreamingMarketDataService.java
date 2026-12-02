@@ -58,7 +58,10 @@ public class GateioStreamingMarketDataService implements StreamingMarketDataServ
    * @param args order book level: {@link Integer}. The Gate.io spot channel accepts only the levels
    *     in {@link Config#SPOT_ORDERBOOKV2_LEVELS}; any other value is rejected with {@link
    *     IllegalArgumentException}. Defaults: {@link Config#SPOT_ORDERBOOKV2_DEFAULT_LEVEL} for
-   *     spot, {@link #MAX_DEPTH_DEFAULT} for futures.
+   *     spot, {@link #MAX_DEPTH_DEFAULT} for futures. The level is fixed for the lifetime of the
+   *     subscription to an instrument: a second call for the same instrument returns the existing
+   *     subscription and keeps its original level, because Gate.io identifies the stream by
+   *     instrument ({@code ob.SOL_USDT.50}) and XChange keys the subscription the same way.
    */
   @Override
   public Observable<OrderBook> getOrderBook(Instrument instrument, Object... args) {
