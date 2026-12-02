@@ -187,7 +187,7 @@ public class GateioStreamingAdapters {
                     new LimitOrder(
                         OrderType.ASK,
                         priceSizeEntry.getSize(),
-                        orderBookPayload.getContract(),
+                        orderBookPayload.getInstrument(),
                         null,
                         timestamp,
                         priceSizeEntry.getPrice()));
@@ -199,7 +199,7 @@ public class GateioStreamingAdapters {
                     new LimitOrder(
                         OrderType.BID,
                         priceSizeEntry.getSize(),
-                        orderBookPayload.getContract(),
+                        orderBookPayload.getInstrument(),
                         null,
                         timestamp,
                         priceSizeEntry.getPrice()));
