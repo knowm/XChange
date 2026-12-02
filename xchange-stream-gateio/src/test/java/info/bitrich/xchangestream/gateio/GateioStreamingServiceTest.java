@@ -37,6 +37,20 @@ class GateioStreamingServiceTest {
   }
 
   @Test
+  void channel_name_from_spot_obu_snapshot() throws Exception {
+    GateioWsNotification notification = readNotification("spot.obu.snapshot.json");
+    String actual = gateioStreamingService.getChannelNameFromMessage(notification);
+    assertThat(actual).isEqualTo("spot.obu-SOL/USDT");
+  }
+
+  @Test
+  void channel_name_from_spot_obu_update() throws Exception {
+    GateioWsNotification notification = readNotification("spot.obu.update.json");
+    String actual = gateioStreamingService.getChannelNameFromMessage(notification);
+    assertThat(actual).isEqualTo("spot.obu-SOL/USDT");
+  }
+
+  @Test
   void channel_name_from_ticker_update() throws Exception {
     GateioWsNotification notification = readNotification("spot.ticker.update.json");
     String actual = gateioStreamingService.getChannelNameFromMessage(notification);
