@@ -86,6 +86,7 @@ public class GateioStreamingMarketDataService implements StreamingMarketDataServ
                 orderBook = GateioStreamingAdapters.toOrderBookV2(ob);
                 orderBookUpdateIdPrev.set(ob.getResult().getLastUpdateId());
                 orderBookMap.put(instrument.toString(), orderBook);
+                return Observable.just(orderBook);
               } else {
                 debugLog(
                     orderBookUpdateIdPrev,
