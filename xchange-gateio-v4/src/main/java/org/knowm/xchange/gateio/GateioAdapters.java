@@ -395,18 +395,36 @@ public class GateioAdapters {
       builder.cumulativeAmount(BigDecimal.ZERO).originalAmount(gateioOrder.getAmount());
     }
 
+    boolean paidInGateToken = isFeePaidInGateToken(gateioOrder.getFee(), gateioOrder.getGtFee());
+
     return builder
         .id(gateioOrder.getId())
         .userReference(gateioOrder.getClientOrderId())
         .timestamp(Date.from(gateioOrder.getCreatedAt()))
         .orderStatus(status)
         .averagePrice(gateioOrder.getAvgDealPrice())
-        .fee(gateioOrder.getFee())
-        .feeCurrency(gateioOrder.getFeeCurrency())
+        .fee(paidInGateToken ? gateioOrder.getGtFee() : gateioOrder.getFee())
+        .feeCurrency(paidInGateToken ? Currency.GT : gateioOrder.getFeeCurrency())
         .build();
   }
 
+  /**
+   * When the account has GateToken fee deduction (GT discount) enabled, Gate.io reports {@code fee}
+   * as zero in the traded currency and places the fee actually charged into {@code gt_fee},
+   * denominated in GateToken. The two fields are mutually exclusive: exactly one of them carries
+   * the charged fee.
+   *
+   * @param fee the {@code fee} field of the exchange response
+   * @param gtFee the {@code gt_fee} field of the exchange response
+   * @return true when the fee was charged in GateToken and {@code gt_fee} should be used
+   */
+  public static boolean isFeePaidInGateToken(BigDecimal fee, BigDecimal gtFee) {
+    return (fee == null || fee.signum() == 0) && gtFee != null && gtFee.signum() != 0;
+  }
+
   public static UserTrade toUserTrade(GateioUserTradeRaw gateioUserTradeRaw) {
+    boolean paidInGateToken =
+        isFeePaidInGateToken(gateioUserTradeRaw.getFee(), gateioUserTradeRaw.getGtFee());
     return GateioUserTrade.builder()
         .type(gateioUserTradeRaw.getSide())
         .originalAmount(gateioUserTradeRaw.getAmount())
@@ -415,8 +433,8 @@ public class GateioAdapters {
         .timestamp(Date.from(gateioUserTradeRaw.getTimeMs()))
         .id(String.valueOf(gateioUserTradeRaw.getId()))
         .orderId(String.valueOf(gateioUserTradeRaw.getOrderId()))
-        .feeAmount(gateioUserTradeRaw.getFee())
-        .feeCurrency(gateioUserTradeRaw.getFeeCurrency())
+        .feeAmount(paidInGateToken ? gateioUserTradeRaw.getGtFee() : gateioUserTradeRaw.getFee())
+        .feeCurrency(paidInGateToken ? Currency.GT : gateioUserTradeRaw.getFeeCurrency())
         .orderUserReference(gateioUserTradeRaw.getRemark())
         .role(gateioUserTradeRaw.getRole())
         .build();

@@ -4,16 +4,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
+import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.derivative.FuturesContract;
+import org.knowm.xchange.dto.Order;
+import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.marketdata.CandleStickData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.trade.UserTrade;
 import org.knowm.xchange.gateio.dto.marketdata.GateioCurrencyPairDetails;
 import org.knowm.xchange.gateio.dto.marketdata.GateioFuturesCandlestick;
 import org.knowm.xchange.gateio.dto.marketdata.GateioInstrumentDetails;
 import org.knowm.xchange.gateio.dto.marketdata.GateioSpotCandlestick;
+import org.knowm.xchange.gateio.dto.trade.GateioSpotOrderResponse;
+import org.knowm.xchange.gateio.dto.trade.GateioUserTradeRaw;
 import org.knowm.xchange.utils.ObjectMapperHelper;
 
 class GateioAdaptersTest {
@@ -178,5 +185,116 @@ class GateioAdaptersTest {
       assertThat(metaData.getPriceScale()).isEqualTo(1);
       assertThat(metaData.getContractValue()).isEqualByComparingTo(new BigDecimal("0.0001"));
     }
+  }
+
+  @Test
+  void toOrderSpotFeePaidInGateToken() {
+    // a real spot.orders update for an account with GT deduction enabled: `fee` is reported as
+    // zero in the traded currency and the fee actually paid in GateToken is in `gt_fee`
+    GateioSpotOrderResponse response =
+        GateioSpotOrderResponse.builder()
+            .id("1176174439818")
+            .clientOrderId("t-1796270981419395")
+            .createdAt(Instant.ofEpochMilli(1796270981634L))
+            .status("finish")
+            .currencyPair(new CurrencyPair("SOL", "USDT"))
+            .type("market")
+            .account("unified")
+            .side(OrderType.BID)
+            .amount(new BigDecimal("5.06"))
+            .price(BigDecimal.ZERO)
+            .timeInForce("ioc")
+            .amountLeftToFill(new BigDecimal("0.0697"))
+            .filledAmount(new BigDecimal("0.07"))
+            .filledTotalQuote(new BigDecimal("4.9903"))
+            .avgDealPrice(new BigDecimal("71.29"))
+            .fee(BigDecimal.ZERO)
+            .feeCurrency(Currency.SOL)
+            .gtFee(new BigDecimal("0.00062204019607843137"))
+            .gtDiscount(true)
+            .finishAs("filled")
+            .build();
+
+    Order order = GateioAdapters.toOrder(response);
+
+    assertThat(order.getFee()).isEqualByComparingTo(new BigDecimal("0.00062204019607843137"));
+    assertThat(order.getFeeCurrency()).isEqualTo(Currency.GT);
+  }
+
+  @Test
+  void toOrderSpotFeeWithoutGateTokenDeductionIsUnchanged() {
+    GateioSpotOrderResponse response =
+        GateioSpotOrderResponse.builder()
+            .id("342251629898")
+            .clientOrderId("t-valid-market-buy-order")
+            .createdAt(Instant.ofEpochMilli(1685830058451L))
+            .status("finish")
+            .currencyPair(CurrencyPair.BTC_USDT)
+            .type("market")
+            .account("spot")
+            .side(OrderType.BID)
+            .amount(new BigDecimal("20"))
+            .price(BigDecimal.ZERO)
+            .timeInForce("ioc")
+            .amountLeftToFill(new BigDecimal("1.07319"))
+            .filledAmount(new BigDecimal("1"))
+            .filledTotalQuote(new BigDecimal("18.92681"))
+            .avgDealPrice(new BigDecimal("27038.3"))
+            .fee(new BigDecimal("0.0000014"))
+            .feeCurrency(Currency.BTC)
+            .gtFee(BigDecimal.ZERO)
+            .gtDiscount(false)
+            .finishAs("filled")
+            .build();
+
+    Order order = GateioAdapters.toOrder(response);
+
+    assertThat(order.getFee()).isEqualByComparingTo(new BigDecimal("0.0000014"));
+    assertThat(order.getFeeCurrency()).isEqualTo(Currency.BTC);
+  }
+
+  @Test
+  void toUserTradeFeePaidInGateToken() {
+    GateioUserTradeRaw raw =
+        GateioUserTradeRaw.builder()
+            .id(6068789332L)
+            .timeMs(Instant.ofEpochMilli(1691702286356L))
+            .currencyPair(CurrencyPair.BTC_USDT)
+            .side(OrderType.ASK)
+            .amount(new BigDecimal("0.00005"))
+            .price(new BigDecimal("29447.2"))
+            .orderId(381064942553L)
+            .fee(BigDecimal.ZERO)
+            .feeCurrency(Currency.BTC)
+            .gtFee(new BigDecimal("0.00062204019607843137"))
+            .build();
+
+    UserTrade userTrade = GateioAdapters.toUserTrade(raw);
+
+    assertThat(userTrade.getFeeAmount())
+        .isEqualByComparingTo(new BigDecimal("0.00062204019607843137"));
+    assertThat(userTrade.getFeeCurrency()).isEqualTo(Currency.GT);
+  }
+
+  @Test
+  void toUserTradeFeeWithoutGateTokenDeductionIsUnchanged() {
+    GateioUserTradeRaw raw =
+        GateioUserTradeRaw.builder()
+            .id(6068789332L)
+            .timeMs(Instant.ofEpochMilli(1691702286356L))
+            .currencyPair(CurrencyPair.BTC_USDT)
+            .side(OrderType.ASK)
+            .amount(new BigDecimal("0.00005"))
+            .price(new BigDecimal("29447.2"))
+            .orderId(381064942553L)
+            .fee(new BigDecimal("0.00294472"))
+            .feeCurrency(Currency.USDT)
+            .gtFee(BigDecimal.ZERO)
+            .build();
+
+    UserTrade userTrade = GateioAdapters.toUserTrade(raw);
+
+    assertThat(userTrade.getFeeAmount()).isEqualByComparingTo(new BigDecimal("0.00294472"));
+    assertThat(userTrade.getFeeCurrency()).isEqualTo(Currency.USDT);
   }
 }

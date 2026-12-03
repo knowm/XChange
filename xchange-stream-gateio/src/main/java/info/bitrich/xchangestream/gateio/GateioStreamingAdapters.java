@@ -22,6 +22,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
+import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.account.Balance;
@@ -80,6 +81,8 @@ public class GateioStreamingAdapters {
 
   public UserTrade toUserTrade(GateioSingleUserTradeNotification notification) {
     UserTradePayload userTradePayload = notification.getResult();
+    boolean paidInGateToken =
+        GateioAdapters.isFeePaidInGateToken(userTradePayload.getFee(), userTradePayload.getGtFee());
 
     return UserTrade.builder()
         .type(userTradePayload.getSide())
@@ -89,8 +92,8 @@ public class GateioStreamingAdapters {
         .timestamp(Date.from(userTradePayload.getTimeMs()))
         .id(String.valueOf(userTradePayload.getId()))
         .orderId(String.valueOf(userTradePayload.getOrderId()))
-        .feeAmount(userTradePayload.getFee())
-        .feeCurrency(userTradePayload.getFeeCurrency())
+        .feeAmount(paidInGateToken ? userTradePayload.getGtFee() : userTradePayload.getFee())
+        .feeCurrency(paidInGateToken ? Currency.GT : userTradePayload.getFeeCurrency())
         .orderUserReference(userTradePayload.getRemark())
         .build();
   }
