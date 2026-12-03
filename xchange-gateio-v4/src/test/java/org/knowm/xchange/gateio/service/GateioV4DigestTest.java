@@ -36,6 +36,26 @@ class GateioV4DigestTest {
   }
 
   @Test
+  void signatureWithNonAsciiCurrencyPairInPath() {
+    GateioV4Digest gateioV4Digest = GateioV4Digest.createInstance("b");
+
+    when(restInvocation.getHttpMethod()).thenReturn("POST");
+    when(restInvocation.getPath())
+        .thenReturn("api/v4/spot/currency_pairs/%E5%B8%81%E5%AE%89%E4%BA%BA%E7%94%9F_USDT");
+    when(restInvocation.getQueryString()).thenReturn("");
+    when(restInvocation.getRequestBody()).thenReturn(null);
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Timestamp", "1691707273890");
+    when(restInvocation.getHttpHeadersFromParams()).thenReturn(headers);
+
+    String actual = gateioV4Digest.digestParams(restInvocation);
+    String expected =
+        "d608f9e719806d9832516e5c1dac36b9491a2396f31dee8aa442a005b6f38564e2c807046a42da8f4192329d4bdc502e0ad4908ccf54bc1b42fa64d220e37843";
+
+    assertThat(actual).isEqualTo(expected);
+  }
+
+  @Test
   void signatureWithNullBody() {
     GateioV4Digest gateioV4Digest = GateioV4Digest.createInstance("b");
 

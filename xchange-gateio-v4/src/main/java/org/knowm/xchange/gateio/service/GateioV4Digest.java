@@ -1,5 +1,6 @@
 package org.knowm.xchange.gateio.service;
 
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import javax.crypto.Mac;
@@ -24,8 +25,8 @@ public final class GateioV4Digest extends BaseParamsDigest {
   @Override
   public String digestParams(RestInvocation restInvocation) {
     String method = restInvocation.getHttpMethod();
-    String path = restInvocation.getPath();
-
+    // fix for chinese pair, like 币安人生
+    String path = URLDecoder.decode(restInvocation.getPath(), StandardCharsets.UTF_8);
     String query = StringUtils.defaultString(restInvocation.getQueryString());
     String body = StringUtils.defaultString(restInvocation.getRequestBody());
     MessageDigest md = MessageDigest.getInstance("SHA-512");
