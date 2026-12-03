@@ -103,7 +103,21 @@ public class GateioAdapters {
         .counterMinimumAmount(gateioCurrencyPairDetails.getMinQuoteAmount())
         .volumeScale(gateioCurrencyPairDetails.getAssetScale())
         .priceScale(gateioCurrencyPairDetails.getQuoteScale())
+        .amountStepSize(stepSizeFromScale(gateioCurrencyPairDetails.getAssetScale()))
+        .priceStepSize(stepSizeFromScale(gateioCurrencyPairDetails.getQuoteScale()))
+        .marketOrderEnabled(true)
         .build();
+  }
+
+  /**
+   * Gate.io spot currency pairs report only the decimal precision of amounts and prices, so the
+   * step size is the last allowed decimal: 10^-precision.
+   *
+   * @param scale number of decimal places reported by the exchange, may be missing
+   * @return the step size, or null if the precision is not reported
+   */
+  private static BigDecimal stepSizeFromScale(Integer scale) {
+    return scale == null ? null : BigDecimal.ONE.movePointLeft(scale);
   }
 
   public static InstrumentMetaData instrumentToInstrumentMetaData(

@@ -4,10 +4,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.dto.marketdata.CandleStickData;
+import org.knowm.xchange.dto.marketdata.FundingRate;
 import org.knowm.xchange.dto.marketdata.Ticker;
 import org.knowm.xchange.gateio.GateioExchange;
 import org.knowm.xchange.gateio.GateioExchangeWiremock;
 import org.knowm.xchange.gateio.dto.GateioExchangeType;
+import org.knowm.xchange.gateio.dto.marketdata.GateioFundingInfo;
 import org.knowm.xchange.gateio.dto.marketdata.GateioFundingRateHistory;
 import org.knowm.xchange.service.trade.params.DefaultCandleStickParam;
 
@@ -15,6 +17,9 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.instrument.Instrument;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -59,6 +64,26 @@ class GateioFuturesMarketDataServiceTest extends GateioExchangeWiremock {
     assertThat(actual.getCandleSticks().get(0).getClose()).isEqualTo(new BigDecimal("105"));
     assertThat(actual.getCandleSticks().get(0).getVolume()).isEqualByComparingTo(new BigDecimal("0.001"));
     assertThat(actual.getCandleSticks().get(0).getTimestamp()).isEqualTo(Instant.ofEpochSecond(1600000000L));
+  }
+
+  @Test
+  void getMetaDataByInstrument_returnsEveryContractTheExchangeReported() {
+    Map<Instrument, InstrumentMetaData> instruments = exchange.getExchangeMetaData().getInstruments();
+
+    assertThat(instruments).containsKey(new FuturesContract("ETH/USDT/PERP"));
+  }
+
+  @Test
+  void getMetaDataByInstrument_describesADuplicatedContractNameFromASingleEntry() {
+    FuturesContract ethUsdt = new FuturesContract("ETH/USDT/PERP");
+
+    InstrumentMetaData metaData = exchange.getExchangeMetaData().getInstruments().get(ethUsdt);
+    GateioFundingInfo fundingInfo = gateioMarketDataService.getFundingRateInfoMap().get(ethUsdt);
+
+    assertThat(metaData.getPriceStepSize()).isEqualByComparingTo(new BigDecimal("0.1"));
+    assertThat(fundingInfo.getFunding_interval()).isEqualTo(FundingRate.FundingRateInterval.H8);
+    assertThat(fundingInfo.getFunding_next_apply())
+        .isEqualTo(Instant.ofEpochSecond(1610035200L));
   }
 
   @Test

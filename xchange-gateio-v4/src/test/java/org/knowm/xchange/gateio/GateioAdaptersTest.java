@@ -5,6 +5,7 @@ import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.dto.marketdata.CandleStickData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.gateio.dto.marketdata.GateioCurrencyPairDetails;
 import org.knowm.xchange.gateio.dto.marketdata.GateioFuturesCandlestick;
 import org.knowm.xchange.gateio.dto.marketdata.GateioInstrumentDetails;
 import org.knowm.xchange.gateio.dto.marketdata.GateioSpotCandlestick;
@@ -58,6 +59,65 @@ class GateioAdaptersTest {
       assertThat(candleStickData.getCandleSticks().get(0).getVolume()).isEqualTo(new BigDecimal("1000"));
       assertThat(candleStickData.getCandleSticks().get(0).getQuotaVolume()).isEqualTo(new BigDecimal("10"));
     }
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaDataSpotStepSizes() throws Exception {
+    try (InputStream is =
+        getClass().getResourceAsStream("/__files/api_v4_spot_currency_pairs.json")) {
+      assertThat(is).isNotNull();
+      GateioCurrencyPairDetails[] detailsArray =
+          ObjectMapperHelper.readValue(
+              new String(is.readAllBytes()), GateioCurrencyPairDetails[].class);
+
+      GateioCurrencyPairDetails btcUsdt =
+          Arrays.stream(detailsArray)
+              .filter(details -> "BTC_USDT".equals(details.getId()))
+              .findFirst()
+              .orElseThrow();
+
+      InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(btcUsdt);
+
+      assertThat(metaData.getAmountStepSize()).isEqualByComparingTo(new BigDecimal("0.0001"));
+      assertThat(metaData.getPriceStepSize()).isEqualByComparingTo(new BigDecimal("0.1"));
+    }
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaDataSpotWithoutPrecision() {
+    GateioCurrencyPairDetails details =
+        GateioCurrencyPairDetails.builder().asset("BTC").quote("USDT").build();
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.getAmountStepSize()).isNull();
+    assertThat(metaData.getPriceStepSize()).isNull();
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaDataSpotWholeNumbersPrecision() {
+    GateioCurrencyPairDetails details =
+        GateioCurrencyPairDetails.builder()
+            .asset("ACE")
+            .quote("USDT")
+            .assetScale(0)
+            .quoteScale(5)
+            .build();
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.getAmountStepSize()).isEqualByComparingTo(BigDecimal.ONE);
+    assertThat(metaData.getPriceStepSize()).isEqualByComparingTo(new BigDecimal("0.00001"));
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaDataSpotMarketOrderEnabled() {
+    GateioCurrencyPairDetails details =
+        GateioCurrencyPairDetails.builder().asset("BTC").quote("USDT").build();
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.isMarketOrderEnabled()).isTrue();
   }
 
   @Test

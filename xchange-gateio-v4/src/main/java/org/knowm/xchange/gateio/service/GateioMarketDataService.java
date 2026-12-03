@@ -146,7 +146,6 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
       List<GateioCurrencyPairDetails> metadata = getCurrencyPairDetails();
 
       return metadata.stream()
-          .filter(details -> "tradable".equals(details.getTradeStatus()))
           .map(details -> new CurrencyPair(details.getAsset(), details.getQuote()))
           .collect(Collectors.toList());
     } catch (GateioException e) {
@@ -158,22 +157,34 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     try {
       if (exchange.isFuturesEnabled()) {
         List<GateioInstrumentDetails> metadata = getInstrumentDetails();
-        //for get funding stream need this data
-        metadata.stream().filter(f -> f.getType().equals("direct") &&
-                (f.getStatus().equals("trading") || f.getStatus().equals("prelaunch")))
-            .forEach(entry -> fundingRateInfoMap.put(new FuturesContract(
-                new CurrencyPair(entry.getName().replace("_", "/")),
-                "PERP"), new GateioFundingInfo(entry.getFundingInterval(), entry.getFundingNextApply())));
+        // the exchange may report one contract name under several statuses, keep the first entry
+        Map<FuturesContract, GateioInstrumentDetails> contractsByName =
+            metadata.stream()
+                .filter(f -> f.getType().equals("direct"))
+                .collect(
+                    Collectors.toMap(
+                        gateioInstrumentDetails ->
+                            new FuturesContract(
+                                new CurrencyPair(
+                                    gateioInstrumentDetails.getName().replace("_", "/")),
+                                "PERP"),
+                        gateioInstrumentDetails -> gateioInstrumentDetails,
+                        (first, second) -> first));
 
-        return metadata.stream().filter(f -> f.getType().equals("direct") &&
-                (f.getStatus().equals("trading") || f.getStatus().equals("prelaunch")))
+        //for get funding stream need this data
+        contractsByName.forEach(
+            (contract, contractDetails) ->
+                fundingRateInfoMap.put(
+                    contract,
+                    new GateioFundingInfo(
+                        contractDetails.getFundingInterval(),
+                        contractDetails.getFundingNextApply())));
+
+        return contractsByName.entrySet().stream()
             .collect(
                 Collectors.toMap(
-                    gateioInstrumentDetails ->
-                        new FuturesContract(
-                            new CurrencyPair(gateioInstrumentDetails.getName().replace("_", "/")),
-                            "PERP"),
-                    GateioAdapters::instrumentToInstrumentMetaData));
+                    Map.Entry::getKey,
+                    entry -> GateioAdapters.instrumentToInstrumentMetaData(entry.getValue())));
       } else {
         List<GateioCurrencyPairDetails> metadata = getCurrencyPairDetails();
 
