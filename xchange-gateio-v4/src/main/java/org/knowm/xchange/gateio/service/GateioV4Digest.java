@@ -1,14 +1,13 @@
 package org.knowm.xchange.gateio.service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import javax.crypto.Mac;
 import lombok.SneakyThrows;
 import org.apache.commons.lang3.StringUtils;
 import org.knowm.xchange.service.BaseParamsDigest;
 import org.knowm.xchange.utils.DigestUtils;
 import si.mazi.rescu.RestInvocation;
-
-import javax.crypto.Mac;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 
 public final class GateioV4Digest extends BaseParamsDigest {
 

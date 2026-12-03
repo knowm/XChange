@@ -1,12 +1,9 @@
 package org.knowm.xchange.gateio.config.converter;
 
 import com.fasterxml.jackson.databind.util.StdConverter;
-
 import java.time.Instant;
 
-/**
- * Converts timestamp in milliseconds to {@code Instant}
- */
+/** Converts timestamp in milliseconds to {@code Instant} */
 public class StringMillisecondsToInstantConverter extends StdConverter<String, Instant> {
 
   @Override
@@ -14,4 +11,3 @@ public class StringMillisecondsToInstantConverter extends StdConverter<String, I
     return Instant.ofEpochMilli((long) (Double.parseDouble(value)));
   }
 }
-

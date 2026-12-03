@@ -1,5 +1,10 @@
 package org.knowm.xchange.gateio;
 
+import static org.knowm.xchange.gateio.dto.GateioExchangeType.SPOT;
+
+import java.io.IOException;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.knowm.xchange.BaseExchange;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.client.ResilienceRegistries;
@@ -13,18 +18,11 @@ import org.knowm.xchange.instrument.Instrument;
 import org.knowm.xchange.utils.nonce.CurrentTimeIncrementalNonceFactory;
 import si.mazi.rescu.SynchronizedValueFactory;
 
-import java.io.IOException;
-import java.util.Map;
-import java.util.concurrent.TimeUnit;
-
-import static org.knowm.xchange.gateio.dto.GateioExchangeType.SPOT;
-
 public class GateioExchange extends BaseExchange {
   public static String EXCHANGE_TYPE = "Exchange_Type";
   private static ResilienceRegistries RESILIENCE_REGISTRIES;
   private final SynchronizedValueFactory<Long> nonceFactory =
       new CurrentTimeIncrementalNonceFactory(TimeUnit.SECONDS);
-
 
   @Override
   protected void initServices() {

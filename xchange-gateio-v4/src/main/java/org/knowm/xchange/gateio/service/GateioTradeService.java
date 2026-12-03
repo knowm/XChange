@@ -1,6 +1,9 @@
 package org.knowm.xchange.gateio.service;
 
 import jakarta.ws.rs.NotSupportedException;
+import java.io.IOException;
+import java.util.*;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.Validate;
 import org.knowm.xchange.client.ResilienceRegistries;
 import org.knowm.xchange.derivative.FuturesContract;
@@ -26,10 +29,6 @@ import org.knowm.xchange.service.trade.params.orders.OpenOrdersParams;
 import org.knowm.xchange.service.trade.params.orders.OrderQueryParamInstrument;
 import org.knowm.xchange.service.trade.params.orders.OrderQueryParams;
 
-import java.io.IOException;
-import java.util.*;
-import java.util.stream.Collectors;
-
 public class GateioTradeService extends GateioTradeServiceRaw implements TradeService {
 
   public GateioTradeService(GateioExchange exchange, ResilienceRegistries resilienceRegistries) {
@@ -49,11 +48,9 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
   }
 
   /**
-   *
-   * @param marketOrder amount
-   *                    When type is market, the meaning depends on the side:
-   *                    - side: buy refers to the quote currency, e.g. USDT in BTC_USDT
-   *                    - side: sell refers to the base currency, e.g. BTC in BTC_USDT
+   * @param marketOrder amount When type is market, the meaning depends on the side: - side: buy
+   *     refers to the quote currency, e.g. USDT in BTC_USDT - side: sell refers to the base
+   *     currency, e.g. BTC in BTC_USDT
    * @return
    * @throws IOException
    */
@@ -61,11 +58,19 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
   public String placeMarketOrder(MarketOrder marketOrder) throws IOException {
     try {
       if (marketOrder.getInstrument() instanceof FuturesContract) {
-        GateioFuturesOrderResponse order = createFuturesOrder(GateioAdapters.toGateioFuturesOrder(marketOrder,
-            exchange.getExchangeMetaData().getInstruments().get(marketOrder.getInstrument()).getContractValue()));
+        GateioFuturesOrderResponse order =
+            createFuturesOrder(
+                GateioAdapters.toGateioFuturesOrder(
+                    marketOrder,
+                    exchange
+                        .getExchangeMetaData()
+                        .getInstruments()
+                        .get(marketOrder.getInstrument())
+                        .getContractValue()));
         return String.valueOf(order.getId());
       } else {
-        GateioSpotOrderResponse order = createOrder(GateioAdapters.toGateioSpotOrderRequest(marketOrder));
+        GateioSpotOrderResponse order =
+            createOrder(GateioAdapters.toGateioSpotOrderRequest(marketOrder));
         return order.getId();
       }
     } catch (GateioException e) {
@@ -77,11 +82,19 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
   public String placeLimitOrder(LimitOrder limitOrder) throws IOException {
     try {
       if (limitOrder.getInstrument() instanceof FuturesContract) {
-        GateioFuturesOrderResponse order = createFuturesOrder(GateioAdapters.toGateioFuturesOrder(limitOrder
-            , exchange.getExchangeMetaData().getInstruments().get(limitOrder.getInstrument()).getContractValue()));
+        GateioFuturesOrderResponse order =
+            createFuturesOrder(
+                GateioAdapters.toGateioFuturesOrder(
+                    limitOrder,
+                    exchange
+                        .getExchangeMetaData()
+                        .getInstruments()
+                        .get(limitOrder.getInstrument())
+                        .getContractValue()));
         return String.valueOf(order.getId());
       } else {
-        GateioSpotOrderResponse order = createOrder(GateioAdapters.toGateioSpotOrderRequest(limitOrder));
+        GateioSpotOrderResponse order =
+            createOrder(GateioAdapters.toGateioSpotOrderRequest(limitOrder));
         return order.getId();
       }
     } catch (GateioException e) {
@@ -104,8 +117,14 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
     try {
       if (instrument instanceof FuturesContract) {
         GateioFuturesOrderResponse gateioOrder = getFuturesOrder(orderId, instrument);
-        return Collections.singletonList(GateioAdapters.toOrder(gateioOrder, exchange.getExchangeMetaData()
-            .getInstruments().get(instrument).getContractValue()));
+        return Collections.singletonList(
+            GateioAdapters.toOrder(
+                gateioOrder,
+                exchange
+                    .getExchangeMetaData()
+                    .getInstruments()
+                    .get(instrument)
+                    .getContractValue()));
       } else {
         GateioSpotOrderResponse gateioOrder = getOrder(orderId, instrument);
         return Collections.singletonList(GateioAdapters.toOrder(gateioOrder));
@@ -115,14 +134,14 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
     }
   }
 
-  /**
-   * it's possbile to use UserReferenceId(text in Gateio) as orderId
-   */
+  /** it's possbile to use UserReferenceId(text in Gateio) as orderId */
   public Order cancelOrder(String orderId, Instrument instrument) throws IOException {
     try {
       if (instrument instanceof FuturesContract) {
         GateioFuturesOrderResponse gateioOrder = cancelFuturesOrderRaw(orderId, instrument);
-        return GateioAdapters.toOrder(gateioOrder, exchange.getExchangeMetaData().getInstruments().get(instrument).getContractValue());
+        return GateioAdapters.toOrder(
+            gateioOrder,
+            exchange.getExchangeMetaData().getInstruments().get(instrument).getContractValue());
       } else {
         GateioSpotOrderResponse gateioOrder = cancelOrderRaw(orderId, instrument);
         return GateioAdapters.toOrder(gateioOrder);
@@ -189,7 +208,8 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
       if (limitOrder.getUserReference() != null) {
         id = limitOrder.getUserReference();
       } else id = limitOrder.getId();
-      GateioFuturesOrderResponse response = amendFuturesOrder(id, limitOrder.getInstrument(), request);
+      GateioFuturesOrderResponse response =
+          amendFuturesOrder(id, limitOrder.getInstrument(), request);
       return String.valueOf(response.getId());
     } catch (GateioException e) {
       throw GateioErrorAdapter.adapt(e);
@@ -211,7 +231,7 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
 
   @Override
   public Class[] getRequiredCancelOrderParamClasses() {
-    return new Class[]{DefaultCancelOrderByInstrumentAndIdParams.class};
+    return new Class[] {DefaultCancelOrderByInstrumentAndIdParams.class};
   }
 
   @Override

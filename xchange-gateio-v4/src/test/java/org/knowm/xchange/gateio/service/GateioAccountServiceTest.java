@@ -1,5 +1,12 @@
 package org.knowm.xchange.gateio.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.currency.CurrencyPair;
@@ -15,14 +22,6 @@ import org.knowm.xchange.gateio.config.Config;
 import org.knowm.xchange.gateio.service.params.GateioFundingHistoryParams;
 import org.knowm.xchange.gateio.service.params.GateioWithdrawFundsParams;
 import si.mazi.rescu.CustomRestProxyFactoryImpl;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.Date;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 class GateioAccountServiceTest extends GateioExchangeWiremock {
 

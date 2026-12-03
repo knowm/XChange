@@ -1,9 +1,8 @@
 package org.knowm.xchange.gateio.dto.marketdata;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import lombok.Data;
-
 import java.math.BigDecimal;
+import lombok.Data;
 
 @Data
 public class GateioFuturesCandlestick {
@@ -11,6 +10,7 @@ public class GateioFuturesCandlestick {
   @JsonProperty("t")
   // in seconds
   private long timestamp;
+
   // size volume (contract size). Only returned if contract is not prefixed
   @JsonProperty("v")
   private BigDecimal volume;
@@ -26,8 +26,8 @@ public class GateioFuturesCandlestick {
 
   @JsonProperty("o")
   private BigDecimal open;
+
   // Trading volume (unit: Quote currency)
   @JsonProperty("sum")
   private BigDecimal quoteVolume;
-
 }

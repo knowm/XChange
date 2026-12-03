@@ -2,11 +2,10 @@ package org.knowm.xchange.gateio;
 
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
-import org.knowm.xchange.gateio.dto.GateioException;
-import org.knowm.xchange.gateio.dto.marketdata.*;
-
 import java.io.IOException;
 import java.util.List;
+import org.knowm.xchange.gateio.dto.GateioException;
+import org.knowm.xchange.gateio.dto.marketdata.*;
 
 @Path("api/v4")
 @Produces(MediaType.APPLICATION_JSON)

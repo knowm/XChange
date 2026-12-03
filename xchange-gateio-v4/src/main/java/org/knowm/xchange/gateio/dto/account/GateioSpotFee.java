@@ -1,9 +1,7 @@
 package org.knowm.xchange.gateio.dto.account;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-
 import java.math.BigDecimal;
-
 import lombok.Data;
 
 @Data
@@ -56,5 +54,4 @@ public class GateioSpotFee {
 
   @JsonProperty("rpi_mm")
   Integer rpiMm;
-
 }
