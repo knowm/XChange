@@ -121,6 +121,27 @@ class GateioAdaptersTest {
   }
 
   @Test
+  void instrumentToInstrumentMetaDataFuturesMarketOrderEnabled() throws Exception {
+    try (InputStream is =
+        getClass().getResourceAsStream("/__files/api_v4_instrument_details.json")) {
+      assertThat(is).isNotNull();
+      GateioInstrumentDetails[] detailsArray =
+          ObjectMapperHelper.readValue(
+              new String(is.readAllBytes()), GateioInstrumentDetails[].class);
+
+      GateioInstrumentDetails btcUsdt =
+          Arrays.stream(detailsArray)
+              .filter(details -> "BTC_USDT".equals(details.getName()))
+              .findFirst()
+              .orElseThrow();
+
+      InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(btcUsdt);
+
+      assertThat(metaData.isMarketOrderEnabled()).isTrue();
+    }
+  }
+
+  @Test
   void instrumentToInstrumentMetaData() throws Exception {
     try (InputStream is = getClass().getResourceAsStream("/__files/api_v4_instrument_details.json")) {
       assertThat(is).isNotNull();

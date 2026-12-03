@@ -150,6 +150,7 @@ public class GateioAdapters {
                     .stripTrailingZeros()))
         .priceScale(numberOfDecimals(gateioInstrumentDetails.getOrderPriceRound()))
         .contractValue(gateioInstrumentDetails.getQuantoMultiplier())
+        .marketOrderEnabled(true)
         .build();
   }
 
