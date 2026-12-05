@@ -24,6 +24,8 @@ import org.knowm.xchange.dto.marketdata.Trades.TradeSortType;
 import org.knowm.xchange.dto.meta.CurrencyMetaData;
 import org.knowm.xchange.dto.meta.ExchangeMetaData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
+import org.knowm.xchange.dto.meta.OrderRestriction;
 import org.knowm.xchange.dto.meta.WalletHealth;
 import org.knowm.xchange.dto.trade.*;
 import org.knowm.xchange.dto.trade.LimitOrder.Builder;
@@ -497,10 +499,6 @@ public class OkexAdapters {
     Map<Currency, CurrencyMetaData> currencies = new HashMap<>();
 
     for (OkexInstrument instrument : instruments) {
-      if (!"live".equals(instrument.getState())) {
-        continue;
-      }
-
       Instrument pair = adaptOkexInstrumentId(instrument.getInstrumentId());
       /*
        TODO The Okex swap contracts with USD or USDC as counter currency
@@ -514,6 +512,10 @@ public class OkexAdapters {
           && !pair.getCounter().equals(Currency.USDT)) {
         continue;
       }
+      Instant expiryTime = parseOkexMillis(instrument.getExpiryTime());
+      boolean expiresByContract =
+          OkexInstType.FUTURES.name().equals(instrument.getInstrumentType())
+              || OkexInstType.OPTION.name().equals(instrument.getInstrumentType());
       instrumentMetaData.put(
           pair,
           InstrumentMetaData.builder()
@@ -551,6 +553,13 @@ public class OkexAdapters {
                       numberOfDecimals(new BigDecimal(instrument.getTickSize()))))
               .tradingFeeCurrency(Objects.requireNonNull(pair).getCounter())
               .marketOrderEnabled(true)
+              .status(mapOkexStatus(instrument.getState()))
+              .statusRaw(instrument.getState())
+              .orderRestriction(mapOkexRestriction(instrument.getState()))
+              .listingDate(parseOkexMillis(instrument.getListTime()))
+              .expirationDate(expiresByContract ? expiryTime : null)
+              .delistingDate(expiresByContract ? null : expiryTime)
+              .specialTreatment(false)
               .build());
     }
 
@@ -569,6 +578,62 @@ public class OkexAdapters {
     }
 
     return new ExchangeMetaData(instrumentMetaData, currencies, null, null, true);
+  }
+
+  /**
+   * Maps a raw OKX instrument state to an {@link InstrumentStatus}.
+   *
+   * @param raw the raw state string from the exchange, may be null
+   * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
+   */
+  static InstrumentStatus mapOkexStatus(String raw) {
+    if (raw == null) {
+      return InstrumentStatus.UNKNOWN;
+    }
+    switch (raw) {
+      case "live":
+      case "post_only":
+        return InstrumentStatus.TRADING;
+      case "suspend":
+      case "rebase":
+        return InstrumentStatus.HALTED;
+      case "preopen":
+        return InstrumentStatus.PENDING_LISTING;
+      case "settling":
+        return InstrumentStatus.DELISTING;
+      case "expired":
+        return InstrumentStatus.DELISTED;
+      default:
+        return InstrumentStatus.UNKNOWN;
+    }
+  }
+
+  /**
+   * Maps a raw OKX instrument state to an {@link OrderRestriction}. Only {@code post_only}
+   * restricts order types.
+   *
+   * @param raw the raw state string from the exchange, may be null
+   * @return the mapped restriction, or null when the state implies no restriction
+   */
+  static OrderRestriction mapOkexRestriction(String raw) {
+    if ("post_only".equals(raw)) {
+      return OrderRestriction.POST_ONLY;
+    }
+    return null;
+  }
+
+  /**
+   * Parses a millisecond-epoch timestamp string from the OKX instruments API. OKX signals an absent
+   * timestamp with null, an empty string or the literal "0".
+   *
+   * @param value the raw millisecond string, may be null
+   * @return the parsed instant, or null for sentinel values
+   */
+  private static Instant parseOkexMillis(String value) {
+    if (value == null || value.isEmpty() || "0".equals(value)) {
+      return null;
+    }
+    return Instant.ofEpochMilli(Long.parseLong(value));
   }
 
   public static Wallet adaptOkexBalances(List<OkexWalletBalance> okexWalletBalanceList) {

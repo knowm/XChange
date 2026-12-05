@@ -9,7 +9,9 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.*;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.currency.Currency;
@@ -21,6 +23,8 @@ import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.account.Fee;
 import org.knowm.xchange.dto.meta.ExchangeMetaData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
+import org.knowm.xchange.dto.meta.OrderRestriction;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.MarketOrder;
 import org.knowm.xchange.dto.trade.OpenOrders;
@@ -30,6 +34,7 @@ import org.knowm.xchange.okex.dto.OkexResponse;
 import org.knowm.xchange.okex.dto.account.OkexSetPositionModeRequest;
 import org.knowm.xchange.okex.dto.account.OkexSetPositionModeResponse;
 import org.knowm.xchange.okex.dto.account.OkexTradeFee;
+import org.knowm.xchange.okex.dto.marketdata.OkexInstrument;
 import org.knowm.xchange.okex.dto.trade.OkexAmendOrderRequest;
 import org.knowm.xchange.okex.dto.trade.OkexOrderDetails;
 import org.knowm.xchange.okex.dto.trade.OkexOrderFlags;
@@ -639,5 +644,84 @@ class OkexAdapterTest {
     assertThat(limitOrder2.getFeeCurrency()).isEqualTo(new Currency("USDT"));
     assertThat(limitOrder2.getStatus()).isEqualTo(OrderStatus.PARTIALLY_FILLED);
     assertThat(limitOrder2.getTimestamp()).isEqualTo(new Date(1623321950000L));
+  }
+
+  @Test
+  void adaptInstrumentStateLiveWithEmptyExpiryLeavesDatesNull() throws Exception {
+    InstrumentMetaData metaData = adaptSingleInstrument("BTC-USDT", "SPOT", "live", "", "");
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(metaData.getStatusRaw()).isEqualTo("live");
+    assertThat(metaData.getOrderRestriction()).isNull();
+    assertThat(metaData.getListingDate()).isNull();
+    assertThat(metaData.getExpirationDate()).isNull();
+    assertThat(metaData.getDelistingDate()).isNull();
+    assertThat(metaData.isSpecialTreatment()).isFalse();
+  }
+
+  @Test
+  void adaptInstrumentStatePostOnly() throws Exception {
+    InstrumentMetaData metaData =
+        adaptSingleInstrument("BTC-USDT", "SPOT", "post_only", "1704067200000", "");
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(metaData.getStatusRaw()).isEqualTo("post_only");
+    assertThat(metaData.getOrderRestriction()).isEqualTo(OrderRestriction.POST_ONLY);
+  }
+
+  @Test
+  void adaptInstrumentStatePreopen() throws Exception {
+    InstrumentMetaData metaData =
+        adaptSingleInstrument("BTC-USDT", "SPOT", "preopen", "1767225600000", "");
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.PENDING_LISTING);
+    assertThat(metaData.getStatusRaw()).isEqualTo("preopen");
+    assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochMilli(1767225600000L));
+  }
+
+  @Test
+  void adaptFuturesExpiryTimeBecomesExpirationDate() throws Exception {
+    InstrumentMetaData metaData =
+        adaptSingleInstrument(
+            "BTC-USDT-260327", "FUTURES", "live", "1704067200000", "1798761600000");
+    assertThat(metaData.getExpirationDate()).isEqualTo(Instant.ofEpochMilli(1798761600000L));
+    assertThat(metaData.getDelistingDate()).isNull();
+  }
+
+  @Test
+  void adaptSpotExpiryTimeBecomesDelistingDate() throws Exception {
+    InstrumentMetaData metaData =
+        adaptSingleInstrument("BTC-USDT", "SPOT", "live", "1704067200000", "1798761600000");
+    assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochMilli(1798761600000L));
+    assertThat(metaData.getExpirationDate()).isNull();
+  }
+
+  @Test
+  void adaptExchangeMetaDataIncludesSuspendedInstrument() throws Exception {
+    OkexInstrument instrument = parseInstrument("BTC-USDT", "SPOT", "suspend", "1704067200000", "");
+    ExchangeMetaData exchangeMetaData =
+        OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null);
+    assertThat(exchangeMetaData.getInstruments()).containsKey(new CurrencyPair("BTC/USDT"));
+    assertThat(exchangeMetaData.getInstruments().get(new CurrencyPair("BTC/USDT")).getStatus())
+        .isEqualTo(InstrumentStatus.HALTED);
+  }
+
+  private static InstrumentMetaData adaptSingleInstrument(
+      String instId, String instType, String state, String listTime, String expTime)
+      throws Exception {
+    OkexInstrument instrument = parseInstrument(instId, instType, state, listTime, expTime);
+    return OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null)
+        .getInstruments()
+        .values()
+        .iterator()
+        .next();
+  }
+
+  private static OkexInstrument parseInstrument(
+      String instId, String instType, String state, String listTime, String expTime)
+      throws Exception {
+    String json =
+        String.format(
+            "{\"instId\":\"%s\",\"instType\":\"%s\",\"state\":\"%s\",\"listTime\":\"%s\","
+                + "\"expTime\":\"%s\",\"minSz\":\"0.01\",\"lotSz\":\"0.01\",\"tickSz\":\"0.1\"}",
+            instId, instType, state, listTime, expTime);
+    return new ObjectMapper().readValue(json, OkexInstrument.class);
   }
 }
