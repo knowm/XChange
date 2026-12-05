@@ -16,9 +16,9 @@ package org.knowm.xchange.dto.meta;
  *       online}
  *   <li>{@link #HALTED} — Bitget {@code HALT}, Gate {@code circuit_breaker}, Kraken futures {@code
  *       suspended}, HTX {@code suspend}
- *   <li>{@link #DELISTING} — Binance futures {@code SETTLING}/{@code CLOSE}, Gate futures {@code
- *       delisting} (or {@code trading} with {@code in_delisting}), OKX {@code settling}/{@code
- *       delivering}/{@code delisting}
+ *   <li>{@link #DELISTING} — Binance futures {@code SETTLING}/{@code PRE_SETTLE}, Gate futures
+ *       {@code delisting} (or {@code trading} with {@code in_delisting}), OKX {@code
+ *       settling}/{@code delivering}/{@code delisting}
  *   <li>{@link #DELISTED} — Bitget {@code OFFLINE}, Gate {@code delisted}, HTX {@code offline},
  *       Binance {@code DELISTED}
  *   <li>{@link #EXPIRED} — Bybit {@code Closed} (expired contract), Kraken futures {@code

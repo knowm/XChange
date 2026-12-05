@@ -3,6 +3,7 @@ package org.knowm.xchange.dto.meta;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Arrays;
 import lombok.Builder;
 import lombok.Data;
@@ -50,6 +51,27 @@ public class InstrumentMetaData implements Serializable {
 
   private final BigDecimal contractValue;
 
+  /** Normalised trading status of this instrument. Null for exchanges that report no status. */
+  private final InstrumentStatus status;
+
+  /** The exchange's original, uninterpreted status value. */
+  private final String statusRaw;
+
+  /** Order restriction while the instrument is still tradable. */
+  private final OrderRestriction orderRestriction;
+
+  /** Date the instrument was listed. */
+  private final Instant listingDate;
+
+  /** Date the instrument was (or will be) delisted. */
+  private final Instant delistingDate;
+
+  /** Date the instrument (e.g. a futures contract) expires. */
+  private final Instant expirationDate;
+
+  /** Whether the exchange applies special treatment to this instrument. */
+  private final boolean specialTreatment;
+
   public InstrumentMetaData(
       @JsonProperty("trading_fee") BigDecimal tradingFee,
       @JsonProperty("fee_tiers") FeeTier[] feeTiers,
@@ -63,7 +85,14 @@ public class InstrumentMetaData implements Serializable {
       @JsonProperty("price_step_size") BigDecimal priceStepSize,
       @JsonProperty("trading_fee_currency") Currency tradingFeeCurrency,
       @JsonProperty("market_order_enabled") boolean marketOrderEnabled,
-      @JsonProperty("contract_value") BigDecimal contractValue) {
+      @JsonProperty("contract_value") BigDecimal contractValue,
+      @JsonProperty("status") InstrumentStatus status,
+      @JsonProperty("status_raw") String statusRaw,
+      @JsonProperty("order_restriction") OrderRestriction orderRestriction,
+      @JsonProperty("listing_date") Instant listingDate,
+      @JsonProperty("delisting_date") Instant delistingDate,
+      @JsonProperty("expiration_date") Instant expirationDate,
+      @JsonProperty("special_treatment") boolean specialTreatment) {
     this.tradingFee = tradingFee;
     if (feeTiers != null) {
       Arrays.sort(feeTiers);
@@ -82,5 +111,24 @@ public class InstrumentMetaData implements Serializable {
     this.tradingFeeCurrency = tradingFeeCurrency;
     this.marketOrderEnabled = marketOrderEnabled;
     this.contractValue = contractValue;
+    this.status = status;
+    this.statusRaw = statusRaw;
+    this.orderRestriction = orderRestriction;
+    this.listingDate = listingDate;
+    this.delistingDate = delistingDate;
+    this.expirationDate = expirationDate;
+    this.specialTreatment = specialTreatment;
+  }
+
+  /**
+   * Tells whether new orders can currently be placed on this instrument: it must be {@link
+   * InstrumentStatus#TRADING} and not restricted to cancellations only. A null {@code status} (an
+   * exchange that reports no status) is not considered tradable.
+   *
+   * @return true if the instrument is open for trading without a cancel-only restriction
+   */
+  public boolean isTradable() {
+    return status == InstrumentStatus.TRADING
+        && (orderRestriction == null || orderRestriction != OrderRestriction.CANCEL_ONLY);
   }
 }

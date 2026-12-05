@@ -13,7 +13,7 @@ package org.knowm.xchange.dto.meta;
  *   <li>{@link #POST_ONLY} — OKX {@code post_only}, Kraken {@code post_only}, Kraken futures {@code
  *       postOnly}
  *   <li>{@link #LIMIT_ONLY} — Kraken {@code limit_only}
- *   <li>{@link #REDUCE_ONLY} — Gate {@code limit_open}, Kraken {@code reduce_only}
+ *   <li>{@link #REDUCE_ONLY} — Bitget futures {@code limit_open}, Kraken {@code reduce_only}
  *   <li>{@link #BUY_ONLY} — Gate spot {@code buyable}
  *   <li>{@link #SELL_ONLY} — Gate spot {@code sellable}
  * </ul>
