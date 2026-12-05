@@ -9,12 +9,19 @@ import io.github.resilience4j.ratelimiter.RateLimiter;
 import io.github.resilience4j.ratelimiter.RateLimiterConfig;
 import io.github.resilience4j.ratelimiter.RequestNotPermitted;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.Exchange;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.bybit.service.BaseWiremockTest;
 import org.knowm.xchange.bybit.service.BybitAccountService;
+import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.derivative.FuturesContract;
+import org.knowm.xchange.derivative.OptionsContract;
+import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
+import org.knowm.xchange.instrument.Instrument;
 
 class BybitExchangeTest extends BaseWiremockTest {
 
@@ -48,7 +55,67 @@ class BybitExchangeTest extends BaseWiremockTest {
     specification.setShouldLoadRemoteMetaData(true);
     bybitExchange.applySpecification(specification);
 
-    assertThat(bybitExchange.getExchangeMetaData().getInstruments()).hasSize(4);
+    Map<Instrument, InstrumentMetaData> instruments =
+        bybitExchange.getExchangeMetaData().getInstruments();
+    assertThat(instruments).hasSize(7);
+
+    InstrumentMetaData tradingLinearPerp =
+        instruments.get(new FuturesContract(new CurrencyPair("BTC/USDT"), "PERP"));
+    assertThat(tradingLinearPerp.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(tradingLinearPerp.getStatusRaw()).isEqualTo("Trading");
+    assertThat(tradingLinearPerp.getOrderRestriction()).isNull();
+    assertThat(tradingLinearPerp.getListingDate()).isEqualTo(Instant.ofEpochMilli(1585526400000L));
+    assertThat(tradingLinearPerp.getExpirationDate()).isNull();
+    assertThat(tradingLinearPerp.getDelistingDate()).isNull();
+    assertThat(tradingLinearPerp.isTradable()).isTrue();
+
+    InstrumentMetaData preLaunch =
+        instruments.get(new FuturesContract(new CurrencyPair("ETH/USDT"), "PERP"));
+    assertThat(preLaunch.getStatus()).isEqualTo(InstrumentStatus.PENDING_LISTING);
+    assertThat(preLaunch.getStatusRaw()).isEqualTo("PreLaunch");
+    assertThat(preLaunch.getListingDate()).isNull();
+    assertThat(preLaunch.getDelistingDate()).isNull();
+    assertThat(preLaunch.getExpirationDate()).isNull();
+
+    InstrumentMetaData pendingOpen =
+        instruments.get(new FuturesContract(new CurrencyPair("SOL/USDT"), "PERP"));
+    assertThat(pendingOpen.getStatus()).isEqualTo(InstrumentStatus.PENDING_LISTING);
+    assertThat(pendingOpen.getStatusRaw()).isEqualTo("PendingOpen");
+
+    InstrumentMetaData closedFutures =
+        instruments.get(new FuturesContract(new CurrencyPair("BTC/USDT"), "250428"));
+    assertThat(closedFutures.getStatus()).isEqualTo(InstrumentStatus.EXPIRED);
+    assertThat(closedFutures.getStatusRaw()).isEqualTo("Closed");
+    assertThat(closedFutures.getListingDate()).isEqualTo(Instant.ofEpochMilli(1585526400000L));
+    assertThat(closedFutures.getExpirationDate()).isEqualTo(Instant.ofEpochMilli(1745809200000L));
+    assertThat(closedFutures.getDelistingDate()).isNull();
+    assertThat(closedFutures.isTradable()).isFalse();
+
+    InstrumentMetaData spot = instruments.get(new CurrencyPair("BTC/USDT"));
+    assertThat(spot.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(spot.getStatusRaw()).isEqualTo("Trading");
+    assertThat(spot.getListingDate()).isNull();
+    assertThat(spot.getDelistingDate()).isNull();
+    assertThat(spot.getExpirationDate()).isNull();
+
+    InstrumentMetaData inversePerp =
+        instruments.get(new FuturesContract(new CurrencyPair("BTC/USD"), "PERP"));
+    assertThat(inversePerp.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(inversePerp.getListingDate()).isEqualTo(Instant.ofEpochMilli(1585526400000L));
+    assertThat(inversePerp.getDelistingDate()).isNull();
+    assertThat(inversePerp.getExpirationDate()).isNull();
+
+    InstrumentMetaData option =
+        instruments.entrySet().stream()
+            .filter(entry -> entry.getKey() instanceof OptionsContract)
+            .map(Map.Entry::getValue)
+            .findFirst()
+            .orElseThrow();
+    assertThat(option.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(option.getStatusRaw()).isEqualTo("Trading");
+    assertThat(option.getListingDate()).isEqualTo(Instant.ofEpochMilli(1672560000000L));
+    assertThat(option.getExpirationDate()).isEqualTo(Instant.ofEpochMilli(1672732800000L));
+    assertThat(option.getDelistingDate()).isNull();
   }
 
   @Test

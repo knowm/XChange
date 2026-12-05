@@ -23,6 +23,8 @@ public abstract class BybitInstrumentInfo {
   public enum InstrumentStatus {
     @JsonProperty("PreLaunch")
     PRE_LAUNCH,
+    @JsonProperty("PendingOpen")
+    PENDING_OPEN,
     @JsonProperty("Trading")
     TRADING,
     @JsonProperty("Settling")

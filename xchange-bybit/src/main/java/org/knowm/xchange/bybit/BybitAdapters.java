@@ -23,6 +23,7 @@ import org.knowm.xchange.bybit.dto.marketdata.BybitKlines;
 import org.knowm.xchange.bybit.dto.marketdata.candles.BybitCandleStickInterval;
 import org.knowm.xchange.bybit.dto.marketdata.instruments.BybitInstrumentInfo;
 import org.knowm.xchange.bybit.dto.marketdata.instruments.linear.BybitLinearInverseInstrumentInfo;
+import org.knowm.xchange.bybit.dto.marketdata.instruments.linear.BybitLinearInverseInstrumentInfo.ContractType;
 import org.knowm.xchange.bybit.dto.marketdata.instruments.option.BybitOptionInstrumentInfo;
 import org.knowm.xchange.bybit.dto.marketdata.instruments.spot.BybitSpotInstrumentInfo;
 import org.knowm.xchange.bybit.dto.marketdata.tickers.BybitTicker;
@@ -49,6 +50,7 @@ import org.knowm.xchange.dto.marketdata.CandleStickInterval;
 import org.knowm.xchange.dto.marketdata.Ticker;
 import org.knowm.xchange.dto.marketdata.Ticker.Builder;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.MarketOrder;
 import org.knowm.xchange.dto.trade.OrderHedgeMode;
@@ -253,11 +255,22 @@ public class BybitAdapters {
         .volumeScale(instrumentInfo.getLotSizeFilter().getBasePrecision().scale())
         .amountStepSize(instrumentInfo.getLotSizeFilter().getBasePrecision())
         .priceStepSize(instrumentInfo.getPriceFilter().getTickSize())
+        .status(mapBybitStatus(instrumentInfo.getStatus(), false))
+        .statusRaw(rawStatus(instrumentInfo.getStatus()))
+        .specialTreatment(false)
         .build();
   }
 
   public static InstrumentMetaData symbolToCurrencyPairMetaData(
       BybitLinearInverseInstrumentInfo instrumentInfo) {
+    // Perpetual contracts never expire, so their deliveryTime is a delisting hint; futures expire
+    ContractType contractType = instrumentInfo.getContractType();
+    boolean expiresByContract =
+        contractType == ContractType.LINEAR_FUTURES || contractType == ContractType.INVERSE_FUTURES;
+    Instant expirationDate =
+        expiresByContract ? toInstantOrNull(instrumentInfo.getDeliveryTime()) : null;
+    Instant delistingDate =
+        expiresByContract ? null : toInstantOrNull(instrumentInfo.getDeliveryTime());
     return InstrumentMetaData.builder()
         .marketOrderEnabled(true)
         .minimumAmount(instrumentInfo.getLotSizeFilter().getMinOrderQty())
@@ -268,11 +281,18 @@ public class BybitAdapters {
         .volumeScale(instrumentInfo.getLotSizeFilter().getQtyStep().scale())
         .amountStepSize(instrumentInfo.getLotSizeFilter().getQtyStep())
         .counterMinimumAmount(instrumentInfo.getLotSizeFilter().getMinNotionalValue())
+        .status(mapBybitStatus(instrumentInfo.getStatus(), expiresByContract))
+        .statusRaw(rawStatus(instrumentInfo.getStatus()))
+        .listingDate(toInstantOrNull(instrumentInfo.getLaunchTime()))
+        .expirationDate(expirationDate)
+        .delistingDate(delistingDate)
+        .specialTreatment(false)
         .build();
   }
 
   public static InstrumentMetaData symbolToCurrencyPairMetaData(
       BybitOptionInstrumentInfo instrumentInfo) {
+    // Option contracts always expire, so deliveryTime is their expiration
     return InstrumentMetaData.builder()
         .marketOrderEnabled(true)
         .minimumAmount(instrumentInfo.getLotSizeFilter().getMinOrderQty())
@@ -280,7 +300,88 @@ public class BybitAdapters {
         .priceScale(instrumentInfo.getPriceFilter().getTickSize().scale())
         .priceStepSize(instrumentInfo.getPriceFilter().getTickSize())
         .tradingFee(instrumentInfo.getDeliveryFeeRate())
+        .status(mapBybitStatus(instrumentInfo.getStatus(), true))
+        .statusRaw(rawStatus(instrumentInfo.getStatus()))
+        .listingDate(toInstantOrNull(instrumentInfo.getLaunchTime()))
+        .expirationDate(toInstantOrNull(instrumentInfo.getDeliveryTime()))
+        .specialTreatment(false)
         .build();
+  }
+
+  /**
+   * Maps a Bybit v5 instrument status to an {@link InstrumentStatus}. A {@code Closed} instrument
+   * that expired as a futures or option contract maps to {@link InstrumentStatus#EXPIRED}, while a
+   * {@code Closed} perpetual (or spot) instrument maps to {@link InstrumentStatus#DELISTED}.
+   *
+   * @param status the parsed status, may be null
+   * @param expiresByContract true for futures and option contract types, false for perpetual and
+   *     spot instruments
+   * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
+   */
+  static InstrumentStatus mapBybitStatus(
+      BybitInstrumentInfo.InstrumentStatus status, boolean expiresByContract) {
+    if (status == null) {
+      return InstrumentStatus.UNKNOWN;
+    }
+    switch (status) {
+      case PRE_LAUNCH:
+      case PENDING_OPEN:
+        return InstrumentStatus.PENDING_LISTING;
+      case TRADING:
+        return InstrumentStatus.TRADING;
+      case SETTLING:
+        return InstrumentStatus.DELISTING;
+      case DELIVERING:
+        return InstrumentStatus.EXPIRED;
+      case CLOSED:
+        return expiresByContract ? InstrumentStatus.EXPIRED : InstrumentStatus.DELISTED;
+      default:
+        return InstrumentStatus.UNKNOWN;
+    }
+  }
+
+  /**
+   * Returns the raw status string Bybit reports for a parsed status, so it can be stored
+   * uninterpreted in {@code statusRaw}. The DTO enum keeps only the {@code @JsonProperty} mapping,
+   * the original string is reconstructed here.
+   *
+   * @param status the parsed status, may be null
+   * @return the raw exchange string, or null
+   */
+  private static String rawStatus(BybitInstrumentInfo.InstrumentStatus status) {
+    if (status == null) {
+      return null;
+    }
+    switch (status) {
+      case PRE_LAUNCH:
+        return "PreLaunch";
+      case PENDING_OPEN:
+        return "PendingOpen";
+      case TRADING:
+        return "Trading";
+      case SETTLING:
+        return "Settling";
+      case DELIVERING:
+        return "Delivering";
+      case CLOSED:
+        return "Closed";
+      default:
+        return status.name();
+    }
+  }
+
+  /**
+   * Converts a Bybit millisecond-epoch timestamp already parsed into a {@link Date}. Bybit signals
+   * an absent timestamp with 0 (for example the deliveryTime of a perpetual contract).
+   *
+   * @param date the parsed date, may be null
+   * @return the instant, or null for sentinel values
+   */
+  private static Instant toInstantOrNull(Date date) {
+    if (date == null || date.getTime() <= 0) {
+      return null;
+    }
+    return date.toInstant();
   }
 
   public static Order adaptBybitOrderDetails(

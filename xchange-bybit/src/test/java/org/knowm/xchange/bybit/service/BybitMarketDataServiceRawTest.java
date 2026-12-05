@@ -54,7 +54,7 @@ class BybitMarketDataServiceRawTest extends BaseWiremockTest {
     BybitInstrumentsInfo<BybitInstrumentInfo> instrumentsInfo =
         marketDataServiceRaw.getInstrumentsInfo(BybitCategory.LINEAR).getResult();
 
-    assertThat(instrumentsInfo.getList()).hasSize(1);
+    assertThat(instrumentsInfo.getList()).hasSize(4);
 
     BybitLinearInverseInstrumentInfo actualInstrumentInfo =
         (BybitLinearInverseInstrumentInfo) instrumentsInfo.getList().get(0);
