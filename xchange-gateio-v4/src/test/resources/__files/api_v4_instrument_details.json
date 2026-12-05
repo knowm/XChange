@@ -46,7 +46,7 @@
     "status": "trading",
     "launch_time": 1658408400000,
     "delisting_time": 1704067200000,
-    "delisted_time": 1609899548,
+    "delisted_time": 1609899548000,
     "market_order_slip_ratio": "0.05",
     "market_order_size_max": "0",
     "funding_rate_limit": "0.003",

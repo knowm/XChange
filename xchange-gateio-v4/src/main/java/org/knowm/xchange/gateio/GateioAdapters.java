@@ -113,8 +113,8 @@ public class GateioAdapters {
                 gateioCurrencyPairDetails.getTradeStatus(), gateioCurrencyPairDetails.getType()))
         .statusRaw(gateioCurrencyPairDetails.getTradeStatus())
         .orderRestriction(mapSpotOrderRestriction(gateioCurrencyPairDetails.getTradeStatus()))
-        .listingDate(gateioCurrencyPairDetails.getStartOfSells())
-        .delistingDate(gateioCurrencyPairDetails.getDelistingTime())
+        .listingDate(nullUnlessEpoch(gateioCurrencyPairDetails.getStartOfSells()))
+        .delistingDate(nullUnlessEpoch(gateioCurrencyPairDetails.getDelistingTime()))
         .specialTreatment(Boolean.TRUE.equals(gateioCurrencyPairDetails.getStTag()))
         .build();
   }
@@ -155,6 +155,17 @@ public class GateioAdapters {
       default:
         return InstrumentStatus.UNKNOWN;
     }
+  }
+
+  /**
+   * Maps a pair date to null when absent or epoch zero: Gate reports {@code 0} in pair details to
+   * mean "no date", which must never surface as a bogus 1970 timestamp.
+   *
+   * @param instant the parsed date, may be null
+   * @return the date, or null when the exchange sent a sentinel value
+   */
+  private static Instant nullUnlessEpoch(Instant instant) {
+    return instant == null || instant.toEpochMilli() <= 0 ? null : instant;
   }
 
   /**

@@ -375,6 +375,24 @@ class GateioAdaptersTest {
   }
 
   @Test
+  void currencyPairToInstrumentMetaData_epochZeroDatesAreNull() throws Exception {
+    // Gate signals "no date" with epoch zero in pair details; it must not become a 1970 timestamp
+    String json =
+        "{\"id\":\"BTC_USDT\",\"base\":\"BTC\",\"quote\":\"USDT\",\"fee\":\"0.2\","
+            + "\"min_base_amount\":\"0.0001\",\"min_quote_amount\":\"1\","
+            + "\"amount_precision\":4,\"precision\":1,"
+            + "\"trade_status\":\"tradable\",\"sell_start\":0,\"buy_start\":0,"
+            + "\"delisting_time\":0,\"type\":\"normal\"}";
+    GateioCurrencyPairDetails details =
+        ObjectMapperHelper.readValue(json, GateioCurrencyPairDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.getListingDate()).isNull();
+    assertThat(metaData.getDelistingDate()).isNull();
+  }
+
+  @Test
   void currencyPairToInstrumentMetaData_tradable() {
     InstrumentMetaData metaData =
         GateioAdapters.currencyPairToInstrumentMetaData(
