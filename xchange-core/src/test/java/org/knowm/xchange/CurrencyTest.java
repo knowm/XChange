@@ -41,6 +41,23 @@ class CurrencyTest {
   }
 
   @Test
+  void nanoTickersAreOneCurrency() {
+    // Nano trades as XNO on most exchanges and as NANO on some; XRB is its pre-2018 ticker
+    assertThat(Currency.getInstance("XNO")).isEqualTo(Currency.NANO);
+    assertThat(Currency.getInstance("xno")).isEqualTo(Currency.NANO);
+    assertThat(Currency.getInstance("XRB")).isEqualTo(Currency.NANO);
+    assertThat(Currency.XNO).isEqualTo(Currency.NANO);
+    assertThat(Currency.XRB).isEqualTo(Currency.NANO);
+    assertThat(Currency.XNO).isNotEqualTo(Currency.XMR);
+
+    assertThat(Currency.XNO.getCurrencyCode()).isEqualTo("XNO");
+    assertThat(Currency.XNO.getDisplayName()).isEqualTo("Nano");
+    assertThat(Currency.XNO.getCommonlyUsedCurrency()).isEqualTo(Currency.NANO);
+    assertThat(Currency.NANO.getCodeCurrency("XNO").getCurrencyCode()).isEqualTo("XNO");
+    assertThat(Currency.NANO.getCurrencyCodes()).containsExactlyInAnyOrder("NANO", "XNO", "XRB");
+  }
+
+  @Test
   void testToString() {
     assertThat(Currency.XBT.toString()).isEqualTo("XBT");
     assertThat(Currency.BTC.toString()).isEqualTo("BTC");

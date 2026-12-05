@@ -263,7 +263,6 @@ public class Currency implements Comparable<Currency>, Serializable {
   public static final Currency XEM = createCurrency("XEM", "NEM", null);
   public static final Currency XLM = createCurrency("XLM", "Stellar Lumen", null);
   public static final Currency XMR = createCurrency("XMR", "Monero", null);
-  public static final Currency XRB = createCurrency("XRB", "Rai Blocks", null);
   public static final Currency XOF = createCurrency("XOF", "CFA Franc BCEAO", null);
   public static final Currency XPF = createCurrency("XPF", "CFP Franc", null);
   public static final Currency XPM = createCurrency("XPM", "Primecoin", null);
@@ -449,7 +448,9 @@ public class Currency implements Comparable<Currency>, Serializable {
   public static final Currency TMTG = createCurrency("TMTG", "The Midas Touch Gold", null);
   public static final Currency ABBC = createCurrency("ABBC", "ABBC Coin", null);
   public static final Currency NAS = createCurrency("NAS", "Nebulas", null);
-  public static final Currency NANO = createCurrency("NANO", "Nano", null);
+  public static final Currency NANO = createCurrency("NANO", "Nano", null, "XNO", "XRB");
+  public static final Currency XNO = getInstance("XNO");
+  public static final Currency XRB = getInstance("XRB");
   public static final Currency NMR = createCurrency("NMR", "Numeraire", null);
   public static final Currency CRPT = createCurrency("CRPT", "Crypterium", null);
   public static final Currency DAD = createCurrency("DAD", "DAD", null);
