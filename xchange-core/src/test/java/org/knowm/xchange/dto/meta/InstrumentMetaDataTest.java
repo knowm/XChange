@@ -4,9 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.knowm.xchange.BaseExchange;
+import org.knowm.xchange.ExchangeSpecification;
+import org.knowm.xchange.currency.CurrencyPair;
 
 class InstrumentMetaDataTest {
 
@@ -54,7 +60,7 @@ class InstrumentMetaDataTest {
   }
 
   @Test
-  void isTradableFalseForTradingWithOtherRestriction() {
+  void isTradableTrueForTradingWithOtherRestriction() {
     assertThat(
             InstrumentMetaData.builder()
                 .status(InstrumentStatus.TRADING)
@@ -113,5 +119,43 @@ class InstrumentMetaDataTest {
     assertThat(metaData.getOrderRestriction()).isEqualTo(OrderRestriction.REDUCE_ONLY);
     assertThat(metaData.getListingDate()).isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
     assertThat(metaData.isSpecialTreatment()).isTrue();
+  }
+
+  /**
+   * Goes through the production metadata-loading path ({@link BaseExchange#loadExchangeMetaData})
+   * to pin that its {@code ObjectMapper} is configured to deserialize {@link Instant} (the {@code
+   * JavaTimeModule} registration) and enum status fields from an exchange metadata JSON.
+   */
+  @Test
+  void loadMetaDataShouldParseStatusAndListingDate() {
+    String json =
+        "{\"currency_pairs\": {\"BTC/USD\": {"
+            + "\"price_scale\": 2, \"status\": \"TRADING\","
+            + " \"listing_date\": \"2024-01-01T00:00:00Z\"}}}";
+
+    TestExchange exchange = new TestExchange();
+    exchange.load(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+    InstrumentMetaData metaData =
+        exchange.getExchangeMetaData().getInstruments().get(CurrencyPair.BTC_USD);
+
+    assertThat(metaData.getPriceScale()).isEqualTo(2);
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(metaData.getListingDate()).isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
+  }
+
+  /** Minimal {@link BaseExchange} subclass exposing the protected metadata-loading path. */
+  private static class TestExchange extends BaseExchange {
+
+    @Override
+    protected void initServices() {}
+
+    @Override
+    public ExchangeSpecification getDefaultExchangeSpecification() {
+      return new ExchangeSpecification(TestExchange.class);
+    }
+
+    void load(InputStream is) {
+      loadExchangeMetaData(is);
+    }
   }
 }
