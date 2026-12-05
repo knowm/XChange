@@ -40,6 +40,8 @@ import org.knowm.xchange.dto.marketdata.*;
 import org.knowm.xchange.dto.meta.CurrencyMetaData;
 import org.knowm.xchange.dto.meta.ExchangeMetaData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
+import org.knowm.xchange.dto.meta.OrderRestriction;
 import org.knowm.xchange.dto.meta.WalletHealth;
 import org.knowm.xchange.dto.trade.*;
 import org.knowm.xchange.instrument.Instrument;
@@ -49,6 +51,12 @@ public class BinanceAdapters {
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
   private static final Map<String, CurrencyPair> SYMBOL_TO_CURRENCY_PAIR = new HashMap<>();
+
+  /**
+   * Binance returns this delivery date (2100-01-01T00:00:00Z) for contracts that have no delivery
+   * date, e.g. perpetual futures.
+   */
+  private static final long NO_DELIVERY_DATE_SENTINEL = 4133404800000L;
 
   private BinanceAdapters() {}
 
@@ -499,7 +507,7 @@ public class BinanceAdapters {
     List<Symbol> futureSymbols = binanceExchangeInfo.getSymbols();
 
     for (Symbol futureSymbol : futureSymbols) {
-      if (futureSymbol.getStatus().equals("TRADING")) { // Symbols which are trading
+      if (!"CLOSE".equals(futureSymbol.getStatus())) { // Symbols which have not been delisted
         if (futureSymbol
             .getContractType()
             .equals("PERPETUAL")) { // leave only perpetual contractType for now
@@ -561,6 +569,24 @@ public class BinanceAdapters {
             counterMaxQty = counterMaxQtyFallback;
           }
 
+          InstrumentStatus status = mapBinanceStatus(futureSymbol.getStatus(), true);
+          Instant listingDate =
+              futureSymbol.getOnboardDate() != null
+                  ? Instant.ofEpochMilli(futureSymbol.getOnboardDate())
+                  : null;
+          Instant delistingDate = null;
+          Instant expirationDate = null;
+          Long deliveryDate = futureSymbol.getDeliveryDate();
+          if (deliveryDate != null
+              && deliveryDate > 0
+              && deliveryDate != NO_DELIVERY_DATE_SENTINEL) {
+            if (status == InstrumentStatus.DELISTING) {
+              delistingDate = Instant.ofEpochMilli(deliveryDate);
+            } else {
+              expirationDate = Instant.ofEpochMilli(deliveryDate);
+            }
+          }
+
           exchangeMetaData
               .getInstruments()
               .put(
@@ -576,6 +602,13 @@ public class BinanceAdapters {
                       .amountStepSize(stepSize)
                       .marketOrderEnabled(
                           Arrays.asList(futureSymbol.getOrderTypes()).contains("MARKET"))
+                      .status(status)
+                      .statusRaw(futureSymbol.getStatus())
+                      .orderRestriction(mapBinanceRestriction(futureSymbol.getStatus()))
+                      .listingDate(listingDate)
+                      .delistingDate(delistingDate)
+                      .expirationDate(expirationDate)
+                      .specialTreatment(false)
                       .build());
         }
       }
@@ -591,7 +624,8 @@ public class BinanceAdapters {
     List<Symbol> symbols = binanceExchangeInfo.getSymbols();
 
     for (Symbol symbol : symbols) {
-      if (symbol.getStatus().equals("TRADING")) { // Symbols which are trading
+      if ("TRADING".equals(symbol.getStatus()) || "CANCEL_ONLY".equals(symbol.getStatus())) {
+        // Symbols which are trading or restricted to cancellations
         int basePrecision = Integer.parseInt(symbol.getBaseAssetPrecision());
         int counterPrecision = Integer.parseInt(symbol.getQuotePrecision());
         int pairPrecision = 8;
@@ -662,6 +696,10 @@ public class BinanceAdapters {
                 .priceStepSize(priceStepSize)
                 .amountStepSize(stepSize)
                 .marketOrderEnabled(Arrays.asList(symbol.getOrderTypes()).contains("MARKET"))
+                .status(mapBinanceStatus(symbol.getStatus(), false))
+                .statusRaw(symbol.getStatus())
+                .orderRestriction(mapBinanceRestriction(symbol.getStatus()))
+                .specialTreatment(false)
                 .build());
         Currency baseCurrency = currentCurrencyPair.getBase();
         CurrencyMetaData baseCurrencyMetaData =
@@ -678,6 +716,56 @@ public class BinanceAdapters {
     }
 
     return new ExchangeMetaData(instruments, currencies, null, null, true);
+  }
+
+  /**
+   * Maps a raw Binance symbol status to an {@link InstrumentStatus}. The same table applies to spot
+   * and futures; the {@code futures} flag only documents the calling context.
+   *
+   * @param raw the raw status string from the exchange, may be null
+   * @param futures true when called for a futures symbol
+   * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
+   */
+  private static InstrumentStatus mapBinanceStatus(String raw, boolean futures) {
+    if (raw == null) {
+      return InstrumentStatus.UNKNOWN;
+    }
+    switch (raw) {
+      case "TRADING":
+      case "CANCEL_ONLY":
+        return InstrumentStatus.TRADING;
+      case "HALT":
+      case "END_OF_DAY":
+      case "BREAK":
+        return InstrumentStatus.HALTED;
+      case "PENDING_TRADING":
+        return InstrumentStatus.PENDING_LISTING;
+      case "SETTLING":
+      case "PRE_SETTLE":
+        return InstrumentStatus.DELISTING;
+      case "PRE_DELIVERING":
+      case "DELIVERING":
+      case "DELIVERED":
+        return InstrumentStatus.EXPIRED;
+      case "CLOSE":
+        return InstrumentStatus.DELISTED;
+      default:
+        return InstrumentStatus.UNKNOWN;
+    }
+  }
+
+  /**
+   * Maps a raw Binance symbol status to an {@link OrderRestriction}. Binance only restricts
+   * tradable symbols via {@code CANCEL_ONLY}.
+   *
+   * @param raw the raw status string from the exchange, may be null
+   * @return the mapped restriction, or null when the status implies no restriction
+   */
+  private static OrderRestriction mapBinanceRestriction(String raw) {
+    if ("CANCEL_ONLY".equals(raw)) {
+      return OrderRestriction.CANCEL_ONLY;
+    }
+    return null;
   }
 
   private static int numberOfDecimals(String value) {

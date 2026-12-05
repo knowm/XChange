@@ -4,16 +4,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.time.Instant;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.knowm.xchange.binance.dto.account.AssetDetail;
 import org.knowm.xchange.binance.dto.account.AssetDividendResponse;
 import org.knowm.xchange.binance.dto.marketdata.BinanceAggTrades;
+import org.knowm.xchange.binance.dto.meta.exchangeinfo.BinanceExchangeInfo;
+import org.knowm.xchange.binance.dto.meta.exchangeinfo.Filter;
+import org.knowm.xchange.binance.dto.meta.exchangeinfo.Symbol;
 import org.knowm.xchange.binance.dto.trade.BinanceOrder;
 import org.knowm.xchange.binance.service.BinanceTradeService.BinanceOrderFlags;
 import org.knowm.xchange.currency.CurrencyPair;
+import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.marketdata.Trade;
 import org.knowm.xchange.dto.marketdata.Trades;
+import org.knowm.xchange.dto.meta.ExchangeMetaData;
+import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
+import org.knowm.xchange.dto.meta.OrderRestriction;
 import org.knowm.xchange.dto.trade.MarketOrder;
+import org.knowm.xchange.instrument.Instrument;
 import org.knowm.xchange.utils.ObjectMapperHelper;
 
 class BinanceAdaptersTest {
@@ -88,6 +102,119 @@ class BinanceAdaptersTest {
     assertThat(BinanceAdapters.toDate(applyTimeUTC).getTime()).isEqualByComparingTo(1539071770000L);
   }
 
+  @Test
+  void adaptFutureExchangeMetaDataStatusAndDates() {
+
+    Symbol symbol = new Symbol();
+    symbol.setSymbol("BTCUSDT_250228");
+    symbol.setBaseAsset("BTC");
+    symbol.setQuoteAsset("USDT");
+    symbol.setStatus("SETTLING");
+    symbol.setContractType("PERPETUAL");
+    symbol.setOnboardDate(1596744800000L);
+    symbol.setDeliveryDate(1738306800000L);
+    symbol.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    symbol.setFilters(new Filter[0]);
+
+    BinanceExchangeInfo exchangeInfo =
+        BinanceExchangeInfo.builder().symbols(Collections.singletonList(symbol)).build();
+    ExchangeMetaData metaData =
+        new ExchangeMetaData(new HashMap<>(), new HashMap<>(), null, null, true);
+    BinanceAdapters.adaptFutureExchangeMetaData(metaData, exchangeInfo);
+
+    Instrument instrument = new FuturesContract(new CurrencyPair("BTC/USDT"), "PERP");
+    InstrumentMetaData instrumentMetaData = metaData.getInstruments().get(instrument);
+    assertThat(instrumentMetaData).isNotNull();
+    assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.DELISTING);
+    assertThat(instrumentMetaData.getStatusRaw()).isEqualTo("SETTLING");
+    assertThat(instrumentMetaData.getListingDate()).isEqualTo(Instant.ofEpochMilli(1596744800000L));
+    assertThat(instrumentMetaData.getDelistingDate())
+        .isEqualTo(Instant.ofEpochMilli(1738306800000L));
+    assertThat(instrumentMetaData.getExpirationDate()).isNull();
+    assertThat(instrumentMetaData.isSpecialTreatment()).isFalse();
+  }
+
+  @Test
+  void adaptFutureExchangeMetaDataPerpetualDeliveryDateSentinel() {
+
+    Symbol symbol = new Symbol();
+    symbol.setSymbol("BTCUSDT");
+    symbol.setBaseAsset("BTC");
+    symbol.setQuoteAsset("USDT");
+    symbol.setStatus("TRADING");
+    symbol.setContractType("PERPETUAL");
+    symbol.setOnboardDate(1596744800000L);
+    symbol.setDeliveryDate(4133404800000L); // Binance "no delivery date" sentinel
+    symbol.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    symbol.setFilters(new Filter[0]);
+
+    BinanceExchangeInfo exchangeInfo =
+        BinanceExchangeInfo.builder().symbols(Collections.singletonList(symbol)).build();
+    ExchangeMetaData metaData =
+        new ExchangeMetaData(new HashMap<>(), new HashMap<>(), null, null, true);
+    BinanceAdapters.adaptFutureExchangeMetaData(metaData, exchangeInfo);
+
+    Instrument instrument = new FuturesContract(new CurrencyPair("BTC/USDT"), "PERP");
+    InstrumentMetaData instrumentMetaData = metaData.getInstruments().get(instrument);
+    assertThat(instrumentMetaData).isNotNull();
+    assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(instrumentMetaData.getExpirationDate()).isNull();
+    assertThat(instrumentMetaData.getDelistingDate()).isNull();
+  }
+
+  @Test
+  void adaptExchangeMetaDataCancelOnlyStatus() {
+
+    Symbol symbol = new Symbol();
+    symbol.setSymbol("BTCUSDT");
+    symbol.setBaseAsset("BTC");
+    symbol.setQuoteAsset("USDT");
+    symbol.setStatus("CANCEL_ONLY");
+    symbol.setBaseAssetPrecision("8");
+    symbol.setQuotePrecision("8");
+    symbol.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    symbol.setFilters(new Filter[0]);
+
+    BinanceExchangeInfo exchangeInfo =
+        BinanceExchangeInfo.builder().symbols(Collections.singletonList(symbol)).build();
+    ExchangeMetaData metaData =
+        BinanceAdapters.adaptExchangeMetaData(
+            exchangeInfo, Collections.<String, AssetDetail>emptyMap());
+
+    InstrumentMetaData instrumentMetaData =
+        metaData.getInstruments().get(new CurrencyPair("BTC/USDT"));
+    assertThat(instrumentMetaData).isNotNull();
+    assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(instrumentMetaData.getOrderRestriction()).isEqualTo(OrderRestriction.CANCEL_ONLY);
+    assertThat(instrumentMetaData.getStatusRaw()).isEqualTo("CANCEL_ONLY");
+    assertThat(instrumentMetaData.getListingDate()).isNull();
+    assertThat(instrumentMetaData.getDelistingDate()).isNull();
+    assertThat(instrumentMetaData.getExpirationDate()).isNull();
+    assertThat(instrumentMetaData.isSpecialTreatment()).isFalse();
+  }
+
+  @Test
+  void adaptExchangeMetaDataSkipsBreakStatus() {
+
+    Symbol symbol = new Symbol();
+    symbol.setSymbol("BTCUSDT");
+    symbol.setBaseAsset("BTC");
+    symbol.setQuoteAsset("USDT");
+    symbol.setStatus("BREAK");
+    symbol.setBaseAssetPrecision("8");
+    symbol.setQuotePrecision("8");
+    symbol.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    symbol.setFilters(new Filter[0]);
+
+    BinanceExchangeInfo exchangeInfo =
+        BinanceExchangeInfo.builder().symbols(Collections.singletonList(symbol)).build();
+    ExchangeMetaData metaData =
+        BinanceAdapters.adaptExchangeMetaData(
+            exchangeInfo, Collections.<String, AssetDetail>emptyMap());
+
+    Map<Instrument, InstrumentMetaData> instruments = metaData.getInstruments();
+    assertThat(instruments).doesNotContainKey(new CurrencyPair("BTC/USDT"));
+  }
   // Binance reports "m": true when the buyer was the maker, i.e. the taker (aggressor) sold. Public
   // trades are reported from the taker's side, so that must be an ASK, and "m": false a BID.
   @Test
