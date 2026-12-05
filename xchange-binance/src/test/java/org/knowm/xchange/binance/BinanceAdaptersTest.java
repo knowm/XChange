@@ -194,6 +194,67 @@ class BinanceAdaptersTest {
   }
 
   @Test
+  void adaptFutureExchangeMetaDataZeroOnboardDate() {
+
+    Symbol symbol = new Symbol();
+    symbol.setSymbol("BTCUSDT_250228");
+    symbol.setBaseAsset("BTC");
+    symbol.setQuoteAsset("USDT");
+    symbol.setStatus("TRADING");
+    symbol.setContractType("PERPETUAL");
+    symbol.setOnboardDate(0L); // old futures symbols report no onboard date
+    symbol.setDeliveryDate(1738306800000L);
+    symbol.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    symbol.setFilters(new Filter[0]);
+
+    BinanceExchangeInfo exchangeInfo =
+        BinanceExchangeInfo.builder().symbols(Collections.singletonList(symbol)).build();
+    ExchangeMetaData metaData =
+        new ExchangeMetaData(new HashMap<>(), new HashMap<>(), null, null, true);
+    BinanceAdapters.adaptFutureExchangeMetaData(metaData, exchangeInfo);
+
+    Instrument instrument = new FuturesContract(new CurrencyPair("BTC/USDT"), "PERP");
+    InstrumentMetaData instrumentMetaData = metaData.getInstruments().get(instrument);
+    assertThat(instrumentMetaData).isNotNull();
+    assertThat(instrumentMetaData.getListingDate()).isNull();
+    assertThat(instrumentMetaData.getDelistingDate()).isNull();
+    assertThat(instrumentMetaData.getExpirationDate())
+        .isEqualTo(Instant.ofEpochMilli(1738306800000L));
+  }
+
+  @Test
+  void mapBinanceStatusCoversWholeTable() {
+    assertThat(BinanceAdapters.mapBinanceStatus("TRADING")).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(BinanceAdapters.mapBinanceStatus("CANCEL_ONLY")).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(BinanceAdapters.mapBinanceStatus("HALT")).isEqualTo(InstrumentStatus.HALTED);
+    assertThat(BinanceAdapters.mapBinanceStatus("END_OF_DAY")).isEqualTo(InstrumentStatus.HALTED);
+    assertThat(BinanceAdapters.mapBinanceStatus("BREAK")).isEqualTo(InstrumentStatus.HALTED);
+    assertThat(BinanceAdapters.mapBinanceStatus("PENDING_TRADING"))
+        .isEqualTo(InstrumentStatus.PENDING_LISTING);
+    assertThat(BinanceAdapters.mapBinanceStatus("SETTLING")).isEqualTo(InstrumentStatus.DELISTING);
+    assertThat(BinanceAdapters.mapBinanceStatus("PRE_SETTLE"))
+        .isEqualTo(InstrumentStatus.DELISTING);
+    assertThat(BinanceAdapters.mapBinanceStatus("PRE_DELIVERING"))
+        .isEqualTo(InstrumentStatus.EXPIRED);
+    assertThat(BinanceAdapters.mapBinanceStatus("DELIVERING")).isEqualTo(InstrumentStatus.EXPIRED);
+    assertThat(BinanceAdapters.mapBinanceStatus("DELIVERED")).isEqualTo(InstrumentStatus.EXPIRED);
+    assertThat(BinanceAdapters.mapBinanceStatus("CLOSE")).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(BinanceAdapters.mapBinanceStatus("SOMETHING_NEW"))
+        .isEqualTo(InstrumentStatus.UNKNOWN);
+    assertThat(BinanceAdapters.mapBinanceStatus(null)).isEqualTo(InstrumentStatus.UNKNOWN);
+  }
+
+  @Test
+  void mapBinanceRestrictionCoversWholeTable() {
+    assertThat(BinanceAdapters.mapBinanceRestriction("CANCEL_ONLY"))
+        .isEqualTo(OrderRestriction.CANCEL_ONLY);
+    assertThat(BinanceAdapters.mapBinanceRestriction("TRADING")).isNull();
+    assertThat(BinanceAdapters.mapBinanceRestriction("SETTLING")).isNull();
+    assertThat(BinanceAdapters.mapBinanceRestriction("SOMETHING_NEW")).isNull();
+    assertThat(BinanceAdapters.mapBinanceRestriction(null)).isNull();
+  }
+
+  @Test
   void adaptExchangeMetaDataSkipsBreakStatus() {
 
     Symbol symbol = new Symbol();

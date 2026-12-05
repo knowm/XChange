@@ -569,9 +569,9 @@ public class BinanceAdapters {
             counterMaxQty = counterMaxQtyFallback;
           }
 
-          InstrumentStatus status = mapBinanceStatus(futureSymbol.getStatus(), true);
+          InstrumentStatus status = mapBinanceStatus(futureSymbol.getStatus());
           Instant listingDate =
-              futureSymbol.getOnboardDate() != null
+              futureSymbol.getOnboardDate() != null && futureSymbol.getOnboardDate() > 0
                   ? Instant.ofEpochMilli(futureSymbol.getOnboardDate())
                   : null;
           Instant delistingDate = null;
@@ -696,7 +696,7 @@ public class BinanceAdapters {
                 .priceStepSize(priceStepSize)
                 .amountStepSize(stepSize)
                 .marketOrderEnabled(Arrays.asList(symbol.getOrderTypes()).contains("MARKET"))
-                .status(mapBinanceStatus(symbol.getStatus(), false))
+                .status(mapBinanceStatus(symbol.getStatus()))
                 .statusRaw(symbol.getStatus())
                 .orderRestriction(mapBinanceRestriction(symbol.getStatus()))
                 .specialTreatment(false)
@@ -720,13 +720,12 @@ public class BinanceAdapters {
 
   /**
    * Maps a raw Binance symbol status to an {@link InstrumentStatus}. The same table applies to spot
-   * and futures; the {@code futures} flag only documents the calling context.
+   * and futures.
    *
    * @param raw the raw status string from the exchange, may be null
-   * @param futures true when called for a futures symbol
    * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
    */
-  private static InstrumentStatus mapBinanceStatus(String raw, boolean futures) {
+  static InstrumentStatus mapBinanceStatus(String raw) {
     if (raw == null) {
       return InstrumentStatus.UNKNOWN;
     }
@@ -761,7 +760,7 @@ public class BinanceAdapters {
    * @param raw the raw status string from the exchange, may be null
    * @return the mapped restriction, or null when the status implies no restriction
    */
-  private static OrderRestriction mapBinanceRestriction(String raw) {
+  static OrderRestriction mapBinanceRestriction(String raw) {
     if ("CANCEL_ONLY".equals(raw)) {
       return OrderRestriction.CANCEL_ONLY;
     }
