@@ -48,4 +48,14 @@ public class GateioCurrencyPairDetails {
   @JsonProperty("buy_start")
   @JsonDeserialize(converter = DoubleSecondsToInstantConverter.class)
   Instant startOfBuys;
+
+  @JsonProperty("delisting_time")
+  @JsonDeserialize(converter = DoubleSecondsToInstantConverter.class)
+  Instant delistingTime;
+
+  @JsonProperty("type")
+  String type;
+
+  @JsonProperty("st_tag")
+  Boolean stTag;
 }

@@ -23,6 +23,8 @@ import org.knowm.xchange.dto.marketdata.CandleStickData;
 import org.knowm.xchange.dto.marketdata.OrderBook;
 import org.knowm.xchange.dto.marketdata.Ticker;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
+import org.knowm.xchange.dto.meta.OrderRestriction;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.MarketOrder;
 import org.knowm.xchange.dto.trade.OrderHedgeMode;
@@ -106,6 +108,14 @@ public class GateioAdapters {
         .amountStepSize(stepSizeFromScale(gateioCurrencyPairDetails.getAssetScale()))
         .priceStepSize(stepSizeFromScale(gateioCurrencyPairDetails.getQuoteScale()))
         .marketOrderEnabled(true)
+        .status(
+            mapSpotTradeStatus(
+                gateioCurrencyPairDetails.getTradeStatus(), gateioCurrencyPairDetails.getType()))
+        .statusRaw(gateioCurrencyPairDetails.getTradeStatus())
+        .orderRestriction(mapSpotOrderRestriction(gateioCurrencyPairDetails.getTradeStatus()))
+        .listingDate(gateioCurrencyPairDetails.getStartOfSells())
+        .delistingDate(gateioCurrencyPairDetails.getDelistingTime())
+        .specialTreatment(Boolean.TRUE.equals(gateioCurrencyPairDetails.getStTag()))
         .build();
   }
 
@@ -120,8 +130,60 @@ public class GateioAdapters {
     return scale == null ? null : BigDecimal.ONE.movePointLeft(scale);
   }
 
+  /**
+   * Maps a raw Gate.io spot pair {@code trade_status} to an {@link InstrumentStatus}. An untradable
+   * pair is a pending listing when it is of the {@code premarket} type, otherwise the pair has been
+   * halted.
+   *
+   * @param raw the raw trade_status string from the exchange, may be null
+   * @param type the pair type ({@code normal} or {@code premarket}), may be null
+   * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
+   */
+  static InstrumentStatus mapSpotTradeStatus(String raw, String type) {
+    if (raw == null) {
+      return InstrumentStatus.UNKNOWN;
+    }
+    switch (raw) {
+      case "tradable":
+      case "buyable":
+      case "sellable":
+        return InstrumentStatus.TRADING;
+      case "untradable":
+        return "premarket".equals(type)
+            ? InstrumentStatus.PENDING_LISTING
+            : InstrumentStatus.HALTED;
+      default:
+        return InstrumentStatus.UNKNOWN;
+    }
+  }
+
+  /**
+   * Maps a raw Gate.io spot pair {@code trade_status} to an {@link OrderRestriction}. Only {@code
+   * buyable} and {@code sellable} restrict order sides.
+   *
+   * @param raw the raw trade_status string from the exchange, may be null
+   * @return the mapped restriction, or null when the status implies no restriction
+   */
+  static OrderRestriction mapSpotOrderRestriction(String raw) {
+    if (raw == null) {
+      return null;
+    }
+    switch (raw) {
+      case "buyable":
+        return OrderRestriction.BUY_ONLY;
+      case "sellable":
+        return OrderRestriction.SELL_ONLY;
+      default:
+        return null;
+    }
+  }
+
   public static InstrumentMetaData instrumentToInstrumentMetaData(
       GateioInstrumentDetails gateioInstrumentDetails) {
+    InstrumentStatus status =
+        mapFuturesStatus(
+            gateioInstrumentDetails.getStatus(),
+            Boolean.TRUE.equals(gateioInstrumentDetails.getInDelisting()));
     return InstrumentMetaData.builder()
         .contractValue(gateioInstrumentDetails.getQuantoMultiplier())
         .tradingFee(gateioInstrumentDetails.getTakerFeeRate())
@@ -151,7 +213,60 @@ public class GateioAdapters {
         .priceScale(numberOfDecimals(gateioInstrumentDetails.getOrderPriceRound()))
         .contractValue(gateioInstrumentDetails.getQuantoMultiplier())
         .marketOrderEnabled(true)
+        .status(status)
+        .statusRaw(gateioInstrumentDetails.getStatus())
+        .listingDate(gateioInstrumentDetails.getLaunchTime())
+        .delistingDate(resolveFuturesDelistingDate(gateioInstrumentDetails, status))
+        .specialTreatment(false)
         .build();
+  }
+
+  /**
+   * Maps a raw Gate.io futures contract {@code status} to an {@link InstrumentStatus}. A contract
+   * that is still {@code trading} but flagged {@code in_delisting} is already being delisted.
+   *
+   * @param raw the raw status string from the exchange, may be null
+   * @param inDelisting whether the exchange flags the contract as in the delisting process
+   * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
+   */
+  static InstrumentStatus mapFuturesStatus(String raw, boolean inDelisting) {
+    if (raw == null) {
+      return InstrumentStatus.UNKNOWN;
+    }
+    switch (raw) {
+      case "prelaunch":
+        return InstrumentStatus.PENDING_LISTING;
+      case "trading":
+        return inDelisting ? InstrumentStatus.DELISTING : InstrumentStatus.TRADING;
+      case "delisting":
+        return InstrumentStatus.DELISTING;
+      case "delisted":
+        return InstrumentStatus.DELISTED;
+      case "circuit_breaker":
+        return InstrumentStatus.HALTED;
+      default:
+        return InstrumentStatus.UNKNOWN;
+    }
+  }
+
+  /**
+   * Resolves the delisting date of a futures contract. Gate reports {@code delisting_time} for
+   * contracts approaching or in delisting, but for an already-delisted contract it may be absent
+   * while {@code delisted_time} is filled; only then does the resolved date fall back to {@code
+   * delisted_time}.
+   *
+   * @param details the raw contract details
+   * @param status the already-mapped instrument status
+   * @return the delisting instant, or null when the exchange reports none
+   */
+  private static Instant resolveFuturesDelistingDate(
+      GateioInstrumentDetails details, InstrumentStatus status) {
+    if (details.getDelistingTime() == null
+        && status == InstrumentStatus.DELISTED
+        && details.getDelistedTime() != null) {
+      return details.getDelistedTime();
+    }
+    return details.getDelistingTime();
   }
 
   public static String toGateioInstrument(OrderStatus orderStatus) {
