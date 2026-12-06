@@ -48,6 +48,8 @@
     "precision": 5,
     "trade_status": "untradable",
     "sell_start": 1607313600,
-    "buy_start": 1703221200
+    "buy_start": 1703221200,
+    "type": "normal",
+    "st_tag": false
   }
 ]

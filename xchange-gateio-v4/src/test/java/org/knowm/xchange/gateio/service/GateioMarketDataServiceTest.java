@@ -91,7 +91,8 @@ class GateioMarketDataServiceTest extends GateioExchangeWiremock {
   void getCurrencies_valid() throws Exception {
     List<Currency> actual = gateioMarketDataService.getCurrencies();
 
-    assertThat(actual).containsOnly(Currency.BTC, Currency.ETH);
+    // delisted currencies are reported too: the exchange returns them, the caller decides
+    assertThat(actual).containsOnly(Currency.BTC, Currency.ETH, Currency.LTC);
   }
 
   @Test
@@ -103,6 +104,6 @@ class GateioMarketDataServiceTest extends GateioExchangeWiremock {
             CurrencyPair.BTC_USDT,
             CurrencyPair.ETH_USDT,
             new CurrencyPair("CHZ/USDT"),
-            new CurrencyPair("ACE/USDT"));
+            new CurrencyPair("ACE/USDT")); // untradable pair is no longer dropped
   }
 }

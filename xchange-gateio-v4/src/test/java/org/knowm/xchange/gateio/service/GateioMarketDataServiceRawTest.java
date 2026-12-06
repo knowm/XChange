@@ -29,7 +29,7 @@ class GateioMarketDataServiceRawTest extends GateioExchangeWiremock {
   void getCurrencies_valid() throws Exception {
     List<GateioCurrencyInfo> actual = gateioMarketDataServiceRaw.getGateioCurrencyInfos();
 
-    assertThat(actual).hasSize(2);
+    assertThat(actual).hasSize(3);
 
     GateioCurrencyInfo actualBtc = actual.get(0);
 

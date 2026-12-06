@@ -101,5 +101,16 @@
         "deposit_disabled": false
       }
     ]
+  },
+  {
+    "currency": "LTC",
+    "name": "Litecoin",
+    "delisted": true,
+    "withdraw_disabled": false,
+    "withdraw_delayed": false,
+    "deposit_disabled": false,
+    "trade_disabled": false,
+    "fixed_rate": "",
+    "chain": "LTC"
   }
 ]
