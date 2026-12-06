@@ -275,9 +275,9 @@ public class GateioAdapters {
 
   /**
    * Resolves the delisting date of a futures contract. Gate reports {@code delisting_time} for
-   * contracts approaching or in delisting, but for an already-delisted contract it may be absent
-   * while {@code delisted_time} is filled; only then does the resolved date fall back to {@code
-   * delisted_time}.
+   * contracts approaching or in delisting, but for an already-delisted contract it may be absent, or
+   * arrive as the epoch-zero sentinel that means "no date", while {@code delisted_time} is filled;
+   * only then does the resolved date fall back to {@code delisted_time}.
    *
    * @param details the raw contract details
    * @param status the already-mapped instrument status
@@ -285,12 +285,13 @@ public class GateioAdapters {
    */
   private static Instant resolveFuturesDelistingDate(
       GateioInstrumentDetails details, InstrumentStatus status) {
-    if (details.getDelistingTime() == null
+    Instant scheduled = nullUnlessEpoch(details.getDelistingTime());
+    if (scheduled == null
         && status == InstrumentStatus.DELISTED
-        && details.getDelistedTime() != null) {
+        && nullUnlessEpoch(details.getDelistedTime()) != null) {
       return details.getDelistedTime();
     }
-    return details.getDelistingTime();
+    return scheduled;
   }
 
   public static String toGateioInstrument(OrderStatus orderStatus) {

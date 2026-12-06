@@ -352,6 +352,22 @@ class GateioAdaptersTest {
   }
 
   /**
+   * Gate reports {@code delisting_time: 0} for a contract with no scheduled delisting, so an
+   * already-delisted contract must still fall back to {@code delisted_time}.
+   */
+  @Test
+  void instrumentToInstrumentMetaData_delistedFallsBackWhenDelistingTimeIsZero() throws Exception {
+    String json = futuresJson("delisted", 1658408400L, 0L, 1796785200L);
+    GateioInstrumentDetails details =
+        ObjectMapperHelper.readValue(json, GateioInstrumentDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1796785200L));
+  }
+
+  /**
    * Gate reports the contract lifecycle times as unix SECONDS, so an already-delisted contract must
    * read its {@code delisted_time} back as seconds and never as a 1970 millisecond value.
    */
