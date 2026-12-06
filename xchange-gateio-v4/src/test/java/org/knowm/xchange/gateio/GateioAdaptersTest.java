@@ -191,8 +191,9 @@ class GateioAdaptersTest {
       assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTING);
       assertThat(metaData.getStatusRaw()).isEqualTo("trading");
       assertThat(metaData.getOrderRestriction()).isNull();
-      assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochMilli(1658408400000L));
-      assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochMilli(1704067200000L));
+      // contract dates arrive as unix SECONDS from the live API, never as milliseconds
+      assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochSecond(1658408400L));
+      assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1704067200L));
       assertThat(metaData.getExpirationDate()).isNull();
       assertThat(metaData.isSpecialTreatment()).isFalse();
       assertThat(metaData.isTradable()).isFalse();
@@ -341,13 +342,76 @@ class GateioAdaptersTest {
             .orderSizeMin(BigDecimal.ONE)
             .orderSizeMax(BigDecimal.TEN)
             .orderPriceRound(new BigDecimal("0.1"))
-            .delistedTime(Instant.ofEpochMilli(1704067200000L))
+            .delistedTime(Instant.ofEpochSecond(1704067200L))
             .build();
 
     InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
 
     assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
-    assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochMilli(1704067200000L));
+    assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1704067200L));
+  }
+
+  /**
+   * Gate reports the contract lifecycle times as unix SECONDS, so an already-delisted contract must
+   * read its {@code delisted_time} back as seconds and never as a 1970 millisecond value.
+   */
+  @Test
+  void instrumentToInstrumentMetaData_readsContractTimesAsEpochSeconds() throws Exception {
+    String json = futuresJson("delisted", 1658408400L, null, 1796785200L);
+    GateioInstrumentDetails details =
+        ObjectMapperHelper.readValue(json, GateioInstrumentDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
+
+    assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochSecond(1658408400L));
+    assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1796785200L));
+  }
+
+  @Test
+  void instrumentToInstrumentMetaData_epochZeroDatesAreNull() throws Exception {
+    // Gate signals "no date" with epoch zero in contract details; it must not become a 1970
+    // timestamp
+    String json = futuresJson("delisted", 0L, 0L, 0L);
+    GateioInstrumentDetails details =
+        ObjectMapperHelper.readValue(json, GateioInstrumentDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(metaData.getListingDate()).isNull();
+    assertThat(metaData.getDelistingDate()).isNull();
+  }
+
+  /**
+   * Builds a contract payload with the fields {@code instrumentToInstrumentMetaData} relies on,
+   * plus the lifecycle times under test. A null timestamp leaves the property out of the JSON
+   * entirely.
+   */
+  private static String futuresJson(
+      String status, Long launchTime, Long delistingTime, Long delistedTime) {
+    StringBuilder json =
+        new StringBuilder()
+            .append('{')
+            .append("\"name\":\"BTC_USDT\",")
+            .append("\"quanto_multiplier\":\"0.0001\",")
+            .append("\"taker_fee_rate\":\"0.00075\",")
+            .append("\"order_size_min\":\"1\",")
+            .append("\"order_size_max\":\"10\",")
+            .append("\"order_price_round\":\"0.1\",")
+            .append("\"in_delisting\":false,")
+            .append("\"status\":\"")
+            .append(status)
+            .append('"');
+    if (launchTime != null) {
+      json.append(",\"launch_time\":").append(launchTime);
+    }
+    if (delistingTime != null) {
+      json.append(",\"delisting_time\":").append(delistingTime);
+    }
+    if (delistedTime != null) {
+      json.append(",\"delisted_time\":").append(delistedTime);
+    }
+    return json.append('}').toString();
   }
 
   @Test
