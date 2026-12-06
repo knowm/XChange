@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -17,6 +18,7 @@ import org.knowm.xchange.binance.dto.meta.exchangeinfo.Filter;
 import org.knowm.xchange.binance.dto.meta.exchangeinfo.Symbol;
 import org.knowm.xchange.binance.dto.trade.BinanceOrder;
 import org.knowm.xchange.binance.service.BinanceTradeService.BinanceOrderFlags;
+import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.dto.Order;
@@ -259,26 +261,87 @@ class BinanceAdaptersTest {
   }
 
   @Test
-  void adaptExchangeMetaDataSkipsBreakStatus() {
+  void adaptExchangeMetaDataIncludesBreakSymbolAsDelisted() {
 
     Symbol symbol = new Symbol();
-    symbol.setSymbol("BTCUSDT");
-    symbol.setBaseAsset("BTC");
-    symbol.setQuoteAsset("USDT");
+    symbol.setSymbol("NEOBTC");
+    symbol.setBaseAsset("NEO");
+    symbol.setQuoteAsset("BTC");
     symbol.setStatus("BREAK");
     symbol.setBaseAssetPrecision("8");
     symbol.setQuotePrecision("8");
     symbol.setOrderTypes(new String[] {"LIMIT", "MARKET"});
-    symbol.setFilters(new Filter[0]);
+    Filter lotSize = new Filter();
+    lotSize.setFilterType("LOT_SIZE");
+    lotSize.setMinQty("0.01000000");
+    lotSize.setMaxQty("100.00000000");
+    lotSize.setStepSize("0.01000000");
+    Filter priceFilter = new Filter();
+    priceFilter.setFilterType("PRICE_FILTER");
+    priceFilter.setTickSize("0.00000100");
+    priceFilter.setMaxPrice("1000.00000000");
+    symbol.setFilters(new Filter[] {lotSize, priceFilter});
 
-    BinanceExchangeInfo exchangeInfo =
-        BinanceExchangeInfo.builder().symbols(Collections.singletonList(symbol)).build();
     ExchangeMetaData metaData =
         BinanceAdapters.adaptExchangeMetaData(
-            exchangeInfo, Collections.<String, AssetDetail>emptyMap());
+            BinanceExchangeInfo.builder().symbols(Collections.singletonList(symbol)).build(),
+            Collections.<String, AssetDetail>emptyMap());
 
-    Map<Instrument, InstrumentMetaData> instruments = metaData.getInstruments();
-    assertThat(instruments).doesNotContainKey(new CurrencyPair("BTC/USDT"));
+    InstrumentMetaData instrumentMetaData =
+        metaData.getInstruments().get(new CurrencyPair("NEO/BTC"));
+    assertThat(instrumentMetaData).isNotNull();
+    assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(instrumentMetaData.getStatusRaw()).isEqualTo("BREAK");
+    assertThat(instrumentMetaData.getOrderRestriction()).isNull();
+    assertThat(instrumentMetaData.isTradable()).isFalse();
+    assertThat(instrumentMetaData.getMinimumAmount()).isEqualByComparingTo("0.01");
+    assertThat(instrumentMetaData.getMaximumAmount()).isEqualByComparingTo("100");
+    assertThat(instrumentMetaData.getAmountStepSize()).isEqualByComparingTo("0.01");
+    assertThat(instrumentMetaData.getPriceStepSize()).isEqualByComparingTo("0.000001");
+    assertThat(metaData.getCurrencies()).containsKeys(Currency.NEO, Currency.BTC);
+  }
+
+  @Test
+  void adaptExchangeMetaDataSkipsSymbolsWithoutRequiredFields() {
+
+    Symbol valid = new Symbol();
+    valid.setSymbol("BTCUSDT");
+    valid.setBaseAsset("BTC");
+    valid.setQuoteAsset("USDT");
+    valid.setStatus("TRADING");
+    valid.setBaseAssetPrecision("8");
+    valid.setQuotePrecision("8");
+    valid.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    valid.setFilters(new Filter[0]);
+
+    Symbol withoutBaseAsset = new Symbol();
+    withoutBaseAsset.setSymbol("BNBUSDT");
+    withoutBaseAsset.setQuoteAsset("BNB");
+    withoutBaseAsset.setStatus("TRADING");
+    withoutBaseAsset.setBaseAssetPrecision("8");
+    withoutBaseAsset.setQuotePrecision("8");
+    withoutBaseAsset.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    withoutBaseAsset.setFilters(new Filter[0]);
+
+    Symbol withoutQuotePrecision = new Symbol();
+    withoutQuotePrecision.setSymbol("ETHLTC");
+    withoutQuotePrecision.setBaseAsset("ETH");
+    withoutQuotePrecision.setQuoteAsset("LTC");
+    withoutQuotePrecision.setStatus("TRADING");
+    withoutQuotePrecision.setBaseAssetPrecision("8");
+    withoutQuotePrecision.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    withoutQuotePrecision.setFilters(new Filter[0]);
+
+    ExchangeMetaData metaData =
+        BinanceAdapters.adaptExchangeMetaData(
+            BinanceExchangeInfo.builder()
+                .symbols(
+                    Arrays.asList(valid, withoutBaseAsset, withoutQuotePrecision))
+                .build(),
+            Collections.<String, AssetDetail>emptyMap());
+
+    assertThat(metaData.getInstruments()).containsOnlyKeys(new CurrencyPair("BTC/USDT"));
+    assertThat(metaData.getCurrencies()).containsOnlyKeys(Currency.BTC, Currency.USDT);
   }
   // Binance reports "m": true when the buyer was the maker, i.e. the taker (aggressor) sold. Public
   // trades are reported from the taker's side, so that must be an ASK, and "m": false a BID.
