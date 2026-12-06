@@ -21,11 +21,11 @@ package org.knowm.xchange.dto.meta;
  *       settling}/{@code delivering}/{@code delisting}
  *   <li>{@link #DELISTED} — Bitget {@code OFFLINE}, Gate {@code delisted}, HTX {@code offline},
  *       Binance {@code DELISTED}
- *   <li>{@link #EXPIRED} — Bybit {@code Closed} (expired contract), Kraken futures {@code
- *       isExpired}
+ *   <li>{@link #EXPIRED} — Bybit {@code Closed} (expired contract) and {@code Delivering}, Kraken
+ *       futures {@code isExpired}
  *   <li>{@link #UNKNOWN} — a reported value this library could not map, e.g. Kraken {@code
  *       work_in_progress}/{@code maintenance}, HTX {@code unknown}/{@code transfer-board}/{@code
- *       fuse}
+ *       fuse}, Bybit {@code Settling}
  * </ul>
  */
 public enum InstrumentStatus {
