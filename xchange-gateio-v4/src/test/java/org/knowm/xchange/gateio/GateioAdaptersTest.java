@@ -438,6 +438,32 @@ class GateioAdaptersTest {
     assertThat(metaData.isTradable()).isTrue();
   }
 
+  /**
+   * Gate reports the spot pair {@code fee} in percent: the same 0,2% the {@code /spot/fee} endpoint
+   * returns as {@code 0.002}. {@code tradingFee} is a fraction, so the value must be rescaled.
+   */
+  @Test
+  void currencyPairToInstrumentMetaData_spotFeeIsAPercentage() throws Exception {
+    String json =
+        "{\"id\":\"BTC_USDT\",\"base\":\"BTC\",\"quote\":\"USDT\",\"fee\":\"0.2\","
+            + "\"trade_status\":\"tradable\",\"type\":\"normal\"}";
+    GateioCurrencyPairDetails details =
+        ObjectMapperHelper.readValue(json, GateioCurrencyPairDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.getTradingFee()).isEqualByComparingTo(new BigDecimal("0.002"));
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaData_absentFeeStaysNull() {
+    InstrumentMetaData metaData =
+        GateioAdapters.currencyPairToInstrumentMetaData(
+            GateioCurrencyPairDetails.builder().tradeStatus("tradable").build());
+
+    assertThat(metaData.getTradingFee()).isNull();
+  }
+
   @Test
   void currencyPairToInstrumentMetaData_epochZeroDatesAreNull() throws Exception {
     // Gate signals "no date" with epoch zero in pair details; it must not become a 1970 timestamp

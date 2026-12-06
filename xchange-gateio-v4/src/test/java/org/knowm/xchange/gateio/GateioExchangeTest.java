@@ -14,7 +14,7 @@ class GateioExchangeTest extends GateioExchangeWiremock {
   void metadata_present() {
     InstrumentMetaData expected =
         InstrumentMetaData.builder()
-            .tradingFee(new BigDecimal("0.2"))
+            .tradingFee(new BigDecimal("0.002"))
             .minimumAmount(new BigDecimal("0.0001"))
             .counterMinimumAmount(BigDecimal.ONE)
             .volumeScale(4)

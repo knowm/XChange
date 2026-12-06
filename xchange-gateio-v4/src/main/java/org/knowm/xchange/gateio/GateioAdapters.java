@@ -100,7 +100,7 @@ public class GateioAdapters {
   public static InstrumentMetaData currencyPairToInstrumentMetaData(
       GateioCurrencyPairDetails gateioCurrencyPairDetails) {
     return InstrumentMetaData.builder()
-        .tradingFee(gateioCurrencyPairDetails.getFee())
+        .tradingFee(percentToFraction(gateioCurrencyPairDetails.getFee()))
         .minimumAmount(gateioCurrencyPairDetails.getMinAssetAmount())
         .counterMinimumAmount(gateioCurrencyPairDetails.getMinQuoteAmount())
         .volumeScale(gateioCurrencyPairDetails.getAssetScale())
@@ -155,6 +155,19 @@ public class GateioAdapters {
       default:
         return InstrumentStatus.UNKNOWN;
     }
+  }
+
+  /**
+   * Converts a Gate.io percentage rate into the fraction {@link InstrumentMetaData#tradingFee}
+   * expects: the spot pair {@code fee} of {@code 0.2} is the 0,2% the {@code /spot/fee} endpoint
+   * reports as {@code 0.002}. Futures {@code taker_fee_rate} already arrives as a fraction and must
+   * not be converted.
+   *
+   * @param percent the rate in percent, may be null
+   * @return the rate as a fraction, or null when the exchange sent no value
+   */
+  private static BigDecimal percentToFraction(BigDecimal percent) {
+    return percent == null ? null : percent.movePointLeft(2);
   }
 
   /**
