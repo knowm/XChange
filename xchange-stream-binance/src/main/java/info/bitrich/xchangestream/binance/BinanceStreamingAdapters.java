@@ -23,7 +23,7 @@ public class BinanceStreamingAdapters {
 
   public static Trade adaptRawTrade(BinanceRawTrade rawTrade, Instrument instrument) {
     return Trade.builder()
-        .type(BinanceAdapters.convertType(rawTrade.isBuyerMarketMaker()))
+        .type(BinanceAdapters.convertTakerSide(rawTrade.isBuyerMarketMaker()))
         .originalAmount(rawTrade.getQuantity())
         .instrument(instrument)
         .price(rawTrade.getPrice())

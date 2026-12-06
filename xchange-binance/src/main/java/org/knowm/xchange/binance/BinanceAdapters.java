@@ -175,6 +175,15 @@ public class BinanceAdapters {
     return isBuyer ? OrderType.BID : OrderType.ASK;
   }
 
+  /**
+   * Maps the {@code m} ("is the buyer the maker?") flag of Binance public trades to the side of the
+   * taker (aggressor): if the buyer was the maker, the taker sold ({@link OrderType#ASK}),
+   * otherwise the taker bought ({@link OrderType#BID}).
+   */
+  public static OrderType convertTakerSide(boolean isBuyerMaker) {
+    return isBuyerMaker ? OrderType.ASK : OrderType.BID;
+  }
+
   public static void putSymbolMapping(String symbol, CurrencyPair currencyPair) {
     SYMBOL_TO_CURRENCY_PAIR.put(symbol, currencyPair);
   }
@@ -445,7 +454,7 @@ public class BinanceAdapters {
             .map(
                 at ->
                     Trade.builder()
-                        .type(BinanceAdapters.convertType(at.buyerMaker))
+                        .type(BinanceAdapters.convertTakerSide(at.buyerMaker))
                         .originalAmount(at.quantity)
                         .instrument(instrument)
                         .price(at.price)
