@@ -61,8 +61,8 @@ public class BinanceAdapters {
 
   /**
    * Contract types the metadata adapters skip for now: dated contracts (quarters) share the same
-   * {@link FuturesContract} key as their perpetual and need a prompt derived from the delivery date,
-   * TradFi perpetual contracts need their own instrument shape.
+   * {@link FuturesContract} key as their perpetual and need a prompt derived from the delivery
+   * date, TradFi perpetual contracts need their own instrument shape.
    */
   private static final Set<String> EXCLUDED_CONTRACT_TYPES =
       Set.of("TRADIFI_PERPETUAL", "CURRENT_QUARTER", "NEXT_QUARTER");
@@ -538,8 +538,7 @@ public class BinanceAdapters {
 
       Instrument currentCurrencyPair =
           new FuturesContract(
-              new CurrencyPair(
-                  futureSymbol.getBaseAsset() + "/" + futureSymbol.getQuoteAsset()),
+              new CurrencyPair(futureSymbol.getBaseAsset() + "/" + futureSymbol.getQuoteAsset()),
               "PERP");
 
       for (Filter filter : futureSymbol.getFilters()) {
@@ -611,7 +610,8 @@ public class BinanceAdapters {
                   .priceScale(pairPrecision)
                   .priceStepSize(priceStepSize)
                   .amountStepSize(stepSize)
-                  .marketOrderEnabled(Arrays.asList(futureSymbol.getOrderTypes()).contains("MARKET"))
+                  .marketOrderEnabled(
+                      Arrays.asList(futureSymbol.getOrderTypes()).contains("MARKET"))
                   .status(status)
                   .statusRaw(futureSymbol.getStatus())
                   .orderRestriction(mapBinanceRestriction(futureSymbol.getStatus()))
@@ -744,8 +744,8 @@ public class BinanceAdapters {
 
   /**
    * Maps a raw Binance symbol status to an {@link InstrumentStatus}. The same table applies to spot
-   * and futures. For spot, {@code BREAK} is the status Binance leaves behind on permanently delisted
-   * legacy pairs, so it maps to {@link InstrumentStatus#DELISTED}; {@code HALT} and {@code
+   * and futures. For spot, {@code BREAK} is the status Binance leaves behind on permanently
+   * delisted legacy pairs, so it maps to {@link InstrumentStatus#DELISTED}; {@code HALT} and {@code
    * END_OF_DAY} are the temporary interruptions.
    *
    * @param raw the raw status string from the exchange, may be null

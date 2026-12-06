@@ -8,7 +8,6 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.binance.dto.account.AssetDetail;
 import org.knowm.xchange.binance.dto.account.AssetDividendResponse;
@@ -234,7 +233,8 @@ class BinanceAdaptersTest {
     assertThat(BinanceAdapters.mapBinanceStatus("PRE_TRADING"))
         .isEqualTo(InstrumentStatus.PENDING_LISTING);
     assertThat(BinanceAdapters.mapBinanceStatus("POST_TRADING")).isEqualTo(InstrumentStatus.HALTED);
-    assertThat(BinanceAdapters.mapBinanceStatus("AUCTION_MATCH")).isEqualTo(InstrumentStatus.HALTED);
+    assertThat(BinanceAdapters.mapBinanceStatus("AUCTION_MATCH"))
+        .isEqualTo(InstrumentStatus.HALTED);
     assertThat(BinanceAdapters.mapBinanceStatus("PENDING_TRADING"))
         .isEqualTo(InstrumentStatus.PENDING_LISTING);
     assertThat(BinanceAdapters.mapBinanceStatus("SETTLING")).isEqualTo(InstrumentStatus.DELISTING);
@@ -335,8 +335,7 @@ class BinanceAdaptersTest {
     ExchangeMetaData metaData =
         BinanceAdapters.adaptExchangeMetaData(
             BinanceExchangeInfo.builder()
-                .symbols(
-                    Arrays.asList(valid, withoutBaseAsset, withoutQuotePrecision))
+                .symbols(Arrays.asList(valid, withoutBaseAsset, withoutQuotePrecision))
                 .build(),
             Collections.<String, AssetDetail>emptyMap());
 
@@ -369,7 +368,8 @@ class BinanceAdaptersTest {
     assertThat(instrumentMetaData).isNotNull();
     assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
     assertThat(instrumentMetaData.getStatusRaw()).isEqualTo("CLOSE");
-    assertThat(instrumentMetaData.getDelistingDate()).isEqualTo(Instant.ofEpochMilli(1738306800000L));
+    assertThat(instrumentMetaData.getDelistingDate())
+        .isEqualTo(Instant.ofEpochMilli(1738306800000L));
     assertThat(instrumentMetaData.getExpirationDate()).isNull();
   }
 
@@ -410,9 +410,7 @@ class BinanceAdaptersTest {
     quarterly.setFilters(new Filter[0]);
 
     BinanceExchangeInfo exchangeInfo =
-        BinanceExchangeInfo.builder()
-            .symbols(Arrays.asList(perpetual, tradfi, quarterly))
-            .build();
+        BinanceExchangeInfo.builder().symbols(Arrays.asList(perpetual, tradfi, quarterly)).build();
     ExchangeMetaData metaData =
         new ExchangeMetaData(new HashMap<>(), new HashMap<>(), null, null, true);
     BinanceAdapters.adaptFutureExchangeMetaData(metaData, exchangeInfo);
