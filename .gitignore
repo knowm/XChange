@@ -55,3 +55,6 @@ GSYMS
 
 # Junie
 .junie
+
+# AgentBridge
+.agentbridge/
