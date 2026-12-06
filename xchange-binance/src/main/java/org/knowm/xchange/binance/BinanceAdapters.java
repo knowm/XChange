@@ -720,7 +720,9 @@ public class BinanceAdapters {
 
   /**
    * Maps a raw Binance symbol status to an {@link InstrumentStatus}. The same table applies to spot
-   * and futures.
+   * and futures. For spot, {@code BREAK} is the status Binance leaves behind on permanently delisted
+   * legacy pairs, so it maps to {@link InstrumentStatus#DELISTED}; {@code HALT} and {@code
+   * END_OF_DAY} are the temporary interruptions.
    *
    * @param raw the raw status string from the exchange, may be null
    * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
@@ -735,9 +737,11 @@ public class BinanceAdapters {
         return InstrumentStatus.TRADING;
       case "HALT":
       case "END_OF_DAY":
-      case "BREAK":
+      case "POST_TRADING":
+      case "AUCTION_MATCH":
         return InstrumentStatus.HALTED;
       case "PENDING_TRADING":
+      case "PRE_TRADING":
         return InstrumentStatus.PENDING_LISTING;
       case "SETTLING":
       case "PRE_SETTLE":
@@ -746,6 +750,7 @@ public class BinanceAdapters {
       case "DELIVERING":
       case "DELIVERED":
         return InstrumentStatus.EXPIRED;
+      case "BREAK":
       case "CLOSE":
         return InstrumentStatus.DELISTED;
       default:

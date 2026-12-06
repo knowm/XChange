@@ -228,7 +228,11 @@ class BinanceAdaptersTest {
     assertThat(BinanceAdapters.mapBinanceStatus("CANCEL_ONLY")).isEqualTo(InstrumentStatus.TRADING);
     assertThat(BinanceAdapters.mapBinanceStatus("HALT")).isEqualTo(InstrumentStatus.HALTED);
     assertThat(BinanceAdapters.mapBinanceStatus("END_OF_DAY")).isEqualTo(InstrumentStatus.HALTED);
-    assertThat(BinanceAdapters.mapBinanceStatus("BREAK")).isEqualTo(InstrumentStatus.HALTED);
+    assertThat(BinanceAdapters.mapBinanceStatus("BREAK")).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(BinanceAdapters.mapBinanceStatus("PRE_TRADING"))
+        .isEqualTo(InstrumentStatus.PENDING_LISTING);
+    assertThat(BinanceAdapters.mapBinanceStatus("POST_TRADING")).isEqualTo(InstrumentStatus.HALTED);
+    assertThat(BinanceAdapters.mapBinanceStatus("AUCTION_MATCH")).isEqualTo(InstrumentStatus.HALTED);
     assertThat(BinanceAdapters.mapBinanceStatus("PENDING_TRADING"))
         .isEqualTo(InstrumentStatus.PENDING_LISTING);
     assertThat(BinanceAdapters.mapBinanceStatus("SETTLING")).isEqualTo(InstrumentStatus.DELISTING);
