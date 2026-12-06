@@ -123,6 +123,37 @@
         "unifiedMarginTrade": true,
         "fundingInterval": 480,
         "settleCoin": "USDT"
+      },
+      {
+        "symbol": "XRPUSDT",
+        "contractType": "LinearPerpetual",
+        "status": "Closed",
+        "baseCoin": "XRP",
+        "quoteCoin": "USDT",
+        "launchTime": "1585526400000",
+        "deliveryTime": "1745809200000",
+        "deliveryFeeRate": "",
+        "priceScale": "4",
+        "leverageFilter": {
+          "minLeverage": "1",
+          "maxLeverage": "50.00",
+          "leverageStep": "0.01"
+        },
+        "priceFilter": {
+          "minPrice": "0.0001",
+          "maxPrice": "9999.00",
+          "tickSize": "0.0001"
+        },
+        "lotSizeFilter": {
+          "maxOrderQty": "100000.0",
+          "minOrderQty": "1",
+          "qtyStep": "1",
+          "postOnlyMaxOrderQty": "1000000.0",
+          "minNotionalValue": "5"
+        },
+        "unifiedMarginTrade": true,
+        "fundingInterval": 240,
+        "settleCoin": "USDT"
       }
     ],
     "nextPageCursor": ""

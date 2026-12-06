@@ -311,7 +311,9 @@ public class BybitAdapters {
   /**
    * Maps a Bybit v5 instrument status to an {@link InstrumentStatus}. A {@code Closed} instrument
    * that expired as a futures or option contract maps to {@link InstrumentStatus#EXPIRED}, while a
-   * {@code Closed} perpetual (or spot) instrument maps to {@link InstrumentStatus#DELISTED}.
+   * {@code Closed} perpetual (or spot) instrument maps to {@link InstrumentStatus#DELISTED}. The v5
+   * API never reports {@code Settling}, so it is intentionally left unmapped and falls through to
+   * {@link InstrumentStatus#UNKNOWN}.
    *
    * @param status the parsed status, may be null
    * @param expiresByContract true for futures and option contract types, false for perpetual and
@@ -329,8 +331,6 @@ public class BybitAdapters {
         return InstrumentStatus.PENDING_LISTING;
       case TRADING:
         return InstrumentStatus.TRADING;
-      case SETTLING:
-        return InstrumentStatus.DELISTING;
       case DELIVERING:
         return InstrumentStatus.EXPIRED;
       case CLOSED:

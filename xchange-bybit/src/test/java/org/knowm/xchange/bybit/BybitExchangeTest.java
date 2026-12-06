@@ -57,7 +57,7 @@ class BybitExchangeTest extends BaseWiremockTest {
 
     Map<Instrument, InstrumentMetaData> instruments =
         bybitExchange.getExchangeMetaData().getInstruments();
-    assertThat(instruments).hasSize(7);
+    assertThat(instruments).hasSize(8);
 
     InstrumentMetaData tradingLinearPerp =
         instruments.get(new FuturesContract(new CurrencyPair("BTC/USDT"), "PERP"));
@@ -116,6 +116,16 @@ class BybitExchangeTest extends BaseWiremockTest {
     assertThat(option.getListingDate()).isEqualTo(Instant.ofEpochMilli(1672560000000L));
     assertThat(option.getExpirationDate()).isEqualTo(Instant.ofEpochMilli(1672732800000L));
     assertThat(option.getDelistingDate()).isNull();
+
+    // A Closed LinearPerpetual was delisted, not expired: its deliveryTime is a delisting hint.
+    InstrumentMetaData closedPerpetual =
+        instruments.get(new FuturesContract(new CurrencyPair("XRP/USDT"), "PERP"));
+    assertThat(closedPerpetual.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(closedPerpetual.getStatusRaw()).isEqualTo("Closed");
+    assertThat(closedPerpetual.getListingDate()).isEqualTo(Instant.ofEpochMilli(1585526400000L));
+    assertThat(closedPerpetual.getDelistingDate()).isEqualTo(Instant.ofEpochMilli(1745809200000L));
+    assertThat(closedPerpetual.getExpirationDate()).isNull();
+    assertThat(closedPerpetual.isTradable()).isFalse();
   }
 
   @Test

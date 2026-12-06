@@ -6,9 +6,11 @@ import static org.knowm.xchange.bybit.BybitAdapters.guessSymbol;
 
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.bybit.dto.BybitCategory;
+import org.knowm.xchange.bybit.dto.marketdata.instruments.BybitInstrumentInfo;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.derivative.OptionsContract;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
 
 class BybitAdaptersTest {
 
@@ -60,5 +62,29 @@ class BybitAdaptersTest {
         .isEqualTo(new FuturesContract("ETH/USDT/02FEB24"));
     assertThat(convertBybitSymbolToInstrument("ETHUSDH24", BybitCategory.INVERSE))
         .isEqualTo(new FuturesContract("ETH/USD/H24"));
+  }
+
+  @Test
+  void mapBybitStatusCoversWholeTable() {
+    // PreLaunch and PendingOpen are both pre-listing states.
+    assertThat(BybitAdapters.mapBybitStatus(BybitInstrumentInfo.InstrumentStatus.PRE_LAUNCH, false))
+        .isEqualTo(InstrumentStatus.PENDING_LISTING);
+    assertThat(
+            BybitAdapters.mapBybitStatus(BybitInstrumentInfo.InstrumentStatus.PENDING_OPEN, true))
+        .isEqualTo(InstrumentStatus.PENDING_LISTING);
+    assertThat(BybitAdapters.mapBybitStatus(BybitInstrumentInfo.InstrumentStatus.TRADING, false))
+        .isEqualTo(InstrumentStatus.TRADING);
+    // Delivering is a post-expiry delivery phase, always treated as expired.
+    assertThat(BybitAdapters.mapBybitStatus(BybitInstrumentInfo.InstrumentStatus.DELIVERING, false))
+        .isEqualTo(InstrumentStatus.EXPIRED);
+    // A Closed futures/option contract expired; a Closed perpetual/spot was delisted.
+    assertThat(BybitAdapters.mapBybitStatus(BybitInstrumentInfo.InstrumentStatus.CLOSED, true))
+        .isEqualTo(InstrumentStatus.EXPIRED);
+    assertThat(BybitAdapters.mapBybitStatus(BybitInstrumentInfo.InstrumentStatus.CLOSED, false))
+        .isEqualTo(InstrumentStatus.DELISTED);
+    // v5 never reports Settling; it is intentionally left unmapped.
+    assertThat(BybitAdapters.mapBybitStatus(BybitInstrumentInfo.InstrumentStatus.SETTLING, true))
+        .isEqualTo(InstrumentStatus.UNKNOWN);
+    assertThat(BybitAdapters.mapBybitStatus(null, false)).isEqualTo(InstrumentStatus.UNKNOWN);
   }
 }
