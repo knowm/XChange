@@ -32,6 +32,12 @@ public class GateioCurrencyPairDetails {
   @JsonProperty("min_quote_amount")
   BigDecimal minQuoteAmount;
 
+  @JsonProperty("max_base_amount")
+  BigDecimal maxAssetAmount;
+
+  @JsonProperty("max_quote_amount")
+  BigDecimal maxQuoteAmount;
+
   @JsonProperty("amount_precision")
   Integer assetScale;
 

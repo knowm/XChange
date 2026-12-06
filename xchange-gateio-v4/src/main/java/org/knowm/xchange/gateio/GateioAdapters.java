@@ -103,6 +103,8 @@ public class GateioAdapters {
         .tradingFee(percentToFraction(gateioCurrencyPairDetails.getFee()))
         .minimumAmount(gateioCurrencyPairDetails.getMinAssetAmount())
         .counterMinimumAmount(gateioCurrencyPairDetails.getMinQuoteAmount())
+        .maximumAmount(gateioCurrencyPairDetails.getMaxAssetAmount())
+        .counterMaximumAmount(gateioCurrencyPairDetails.getMaxQuoteAmount())
         .volumeScale(gateioCurrencyPairDetails.getAssetScale())
         .priceScale(gateioCurrencyPairDetails.getQuoteScale())
         .amountStepSize(stepSizeFromScale(gateioCurrencyPairDetails.getAssetScale()))
@@ -115,7 +117,7 @@ public class GateioAdapters {
                 gateioCurrencyPairDetails.getTradeStatus(), gateioCurrencyPairDetails.getType()))
         .statusRaw(gateioCurrencyPairDetails.getTradeStatus())
         .orderRestriction(mapSpotOrderRestriction(gateioCurrencyPairDetails.getTradeStatus()))
-        .listingDate(nullUnlessEpoch(gateioCurrencyPairDetails.getStartOfSells()))
+        .listingDate(resolveSpotListingDate(gateioCurrencyPairDetails))
         .delistingDate(nullUnlessEpoch(gateioCurrencyPairDetails.getDelistingTime()))
         .specialTreatment(Boolean.TRUE.equals(gateioCurrencyPairDetails.getStTag()))
         .build();
@@ -276,6 +278,18 @@ public class GateioAdapters {
       default:
         return InstrumentStatus.UNKNOWN;
     }
+  }
+
+  /**
+   * Resolves the listing date of a spot pair: {@code sell_start} is filled for pairs that opened on
+   * the sell side, while pairs that opened on the buy side only report {@code buy_start}.
+   *
+   * @param details the raw pair details
+   * @return the listing instant, or null when the exchange reports neither
+   */
+  private static Instant resolveSpotListingDate(GateioCurrencyPairDetails details) {
+    Instant sells = nullUnlessEpoch(details.getStartOfSells());
+    return sells != null ? sells : nullUnlessEpoch(details.getStartOfBuys());
   }
 
   /**

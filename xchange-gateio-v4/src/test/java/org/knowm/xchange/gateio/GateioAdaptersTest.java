@@ -449,6 +449,7 @@ class GateioAdaptersTest {
     String json =
         "{\"id\":\"BTC_USDT\",\"base\":\"BTC\",\"quote\":\"USDT\",\"fee\":\"0.2\","
             + "\"min_base_amount\":\"0.0001\",\"min_quote_amount\":\"1\","
+            + "\"max_base_amount\":\"1000\",\"max_quote_amount\":\"5000000\","
             + "\"amount_precision\":4,\"precision\":1,"
             + "\"trade_status\":\"sellable\",\"sell_start\":1608782400,\"buy_start\":1608789600,"
             + "\"delisting_time\":1796785200,\"type\":\"normal\",\"st_tag\":true}";
@@ -460,6 +461,8 @@ class GateioAdaptersTest {
     assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
     assertThat(metaData.getStatusRaw()).isEqualTo("sellable");
     assertThat(metaData.getOrderRestriction()).isEqualTo(OrderRestriction.SELL_ONLY);
+    assertThat(metaData.getMaximumAmount()).isEqualByComparingTo(new BigDecimal("1000"));
+    assertThat(metaData.getCounterMaximumAmount()).isEqualByComparingTo(new BigDecimal("5000000"));
     assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochSecond(1608782400L));
     assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1796785200L));
     assertThat(metaData.getExpirationDate()).isNull();
@@ -492,6 +495,24 @@ class GateioAdaptersTest {
             GateioCurrencyPairDetails.builder().tradeStatus("tradable").build());
 
     assertThat(metaData.getTradingFee()).isNull();
+  }
+
+  /**
+   * Gate leaves {@code sell_start} at zero for pairs whose trading opened on the buy side, so the
+   * listing date falls back to {@code buy_start} instead of becoming null.
+   */
+  @Test
+  void currencyPairToInstrumentMetaData_listingDateFallsBackToBuyStart() throws Exception {
+    String json =
+        "{\"id\":\"BTC_USDT\",\"base\":\"BTC\",\"quote\":\"USDT\",\"fee\":\"0.2\","
+            + "\"trade_status\":\"tradable\",\"type\":\"normal\",\"sell_start\":0,"
+            + "\"buy_start\":1608789600}";
+    GateioCurrencyPairDetails details =
+        ObjectMapperHelper.readValue(json, GateioCurrencyPairDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochSecond(1608789600L));
   }
 
   @Test
