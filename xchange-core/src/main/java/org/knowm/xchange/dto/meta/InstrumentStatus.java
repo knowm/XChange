@@ -23,9 +23,9 @@ package org.knowm.xchange.dto.meta;
  *       Binance {@code DELISTED}
  *   <li>{@link #EXPIRED} — Bybit {@code Closed} (expired contract), Kraken futures {@code
  *       isExpired}
- *   <li>{@link #UNKNOWN} — anything unmapped or missing, e.g. Kraken {@code
+ *   <li>{@link #UNKNOWN} — a reported value this library could not map, e.g. Kraken {@code
  *       work_in_progress}/{@code maintenance}, HTX {@code unknown}/{@code transfer-board}/{@code
- *       fuse}, {@code null}
+ *       fuse}
  * </ul>
  */
 public enum InstrumentStatus {
@@ -41,6 +41,11 @@ public enum InstrumentStatus {
   DELISTED,
   /** The instrument (e.g. a futures contract) reached its expiration. */
   EXPIRED,
-  /** The exchange reported a status that could not be mapped, or none at all. */
+  /**
+   * The exchange reported a status that this library could not map. An exchange whose API carries
+   * no status at all must leave {@code status} null instead of mapping it here: {@link
+   * InstrumentMetaData#isTradable()} reads exactly that difference, treating an unreported status
+   * as tradable while an unmapped one is not.
+   */
   UNKNOWN
 }

@@ -122,18 +122,26 @@ public class InstrumentMetaData implements Serializable {
   }
 
   /**
-   * Tells whether new orders can currently be placed on this instrument: it must be {@link
-   * InstrumentStatus#TRADING} and not restricted to cancellations only. A null {@code status} (an
-   * exchange that reports no status) is not considered tradable. The value is derived from {@code
-   * status} and {@code orderRestriction}, so it is ignored by JSON serialization: a read-only
-   * {@code tradable} key would make the metadata unreadable by mappers that fail on unknown
-   * properties.
+   * Tells whether new orders can currently be placed on this instrument: its {@code status} must be
+   * {@link InstrumentStatus#TRADING} and it must not be restricted to cancellations only. Every
+   * other {@link OrderRestriction} limits the order types, not the access to the instrument.
    *
-   * @return true if the instrument is open for trading without a cancel-only restriction
+   * <p>The two ways of not knowing the state are treated differently on purpose. A null {@code
+   * status} — an exchange whose API carries no status at all, which is still most of them — is
+   * treated as tradable, so the helper never turns into a trading ban for exchanges that simply
+   * never report one. {@link InstrumentStatus#UNKNOWN} — the exchange did report a status, but this
+   * library could not map it — is not tradable: vouching for an instrument whose state we failed to
+   * read is the worse way to be wrong.
+   *
+   * <p>The value is derived from {@code status} and {@code orderRestriction}, so it is ignored by
+   * JSON serialization: a read-only {@code tradable} key would make the metadata unreadable by
+   * mappers that fail on unknown properties.
+   *
+   * @return true unless a known status or a cancel-only restriction blocks new orders
    */
   @JsonIgnore
   public boolean isTradable() {
-    return status == InstrumentStatus.TRADING
+    return (status == null || status == InstrumentStatus.TRADING)
         && (orderRestriction == null || orderRestriction != OrderRestriction.CANCEL_ONLY);
   }
 }

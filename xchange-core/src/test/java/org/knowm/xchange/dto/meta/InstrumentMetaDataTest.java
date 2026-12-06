@@ -76,9 +76,34 @@ class InstrumentMetaDataTest {
         .isFalse();
   }
 
+  /**
+   * An exchange that reports no status at all must not be read as banning trading: most exchanges
+   * still report nothing, and every instrument of theirs would otherwise look untradeable.
+   */
   @Test
-  void isTradableFalseWhenStatusIsNull() {
-    assertThat(InstrumentMetaData.builder().build().isTradable()).isFalse();
+  void isTradableTrueWhenStatusIsUnreported() {
+    assertThat(InstrumentMetaData.builder().build().isTradable()).isTrue();
+  }
+
+  /**
+   * A status the library could not map is a known-unknown: vouching for trading there is the worse
+   * way to be wrong, so it stays untradeable even though an unreported status is tradeable.
+   */
+  @Test
+  void isTradableFalseForUnknownStatus() {
+    assertThat(InstrumentMetaData.builder().status(InstrumentStatus.UNKNOWN).build().isTradable())
+        .isFalse();
+  }
+
+  /** A cancel-only restriction blocks new orders regardless of what the status says. */
+  @Test
+  void isTradableFalseWhenCancelOnlyEvenWithoutStatus() {
+    assertThat(
+            InstrumentMetaData.builder()
+                .orderRestriction(OrderRestriction.CANCEL_ONLY)
+                .build()
+                .isTradable())
+        .isFalse();
   }
 
   @Test
@@ -99,7 +124,8 @@ class InstrumentMetaDataTest {
     assertThat(metaData.getDelistingDate()).isNull();
     assertThat(metaData.getExpirationDate()).isNull();
     assertThat(metaData.isSpecialTreatment()).isFalse();
-    assertThat(metaData.isTradable()).isFalse();
+    // an exchange resource that says nothing about status must keep its instruments tradable
+    assertThat(metaData.isTradable()).isTrue();
   }
 
   @Test
