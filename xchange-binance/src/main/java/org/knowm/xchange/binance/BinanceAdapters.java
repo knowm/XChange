@@ -59,6 +59,14 @@ public class BinanceAdapters {
    */
   private static final long NO_DELIVERY_DATE_SENTINEL = 4133404800000L;
 
+  /**
+   * Contract types the metadata adapters skip for now: dated contracts (quarters) share the same
+   * {@link FuturesContract} key as their perpetual and need a prompt derived from the delivery date,
+   * TradFi perpetual contracts need their own instrument shape.
+   */
+  private static final Set<String> EXCLUDED_CONTRACT_TYPES =
+      Set.of("TRADIFI_PERPETUAL", "CURRENT_QUARTER", "NEXT_QUARTER");
+
   private BinanceAdapters() {}
 
   /**
@@ -508,111 +516,110 @@ public class BinanceAdapters {
     List<Symbol> futureSymbols = binanceExchangeInfo.getSymbols();
 
     for (Symbol futureSymbol : futureSymbols) {
-      if (!"CLOSE".equals(futureSymbol.getStatus())) { // Symbols which have not been delisted
-        if (futureSymbol
-            .getContractType()
-            .equals("PERPETUAL")) { // leave only perpetual contractType for now
-          int pairPrecision = 8;
-          int amountPrecision = 8;
+      String contractType = futureSymbol.getContractType();
+      if (contractType != null && EXCLUDED_CONTRACT_TYPES.contains(contractType)) {
+        continue;
+      }
 
-          BigDecimal minQty = null;
-          BigDecimal maxQty = null;
-          BigDecimal stepSize = null;
+      // Every listed contract is exposed whatever its status, only the excluded contract types
+      // above are skipped
+      int pairPrecision = 8;
+      int amountPrecision = 8;
 
-          BigDecimal priceStepSize = null;
+      BigDecimal minQty = null;
+      BigDecimal maxQty = null;
+      BigDecimal stepSize = null;
 
-          BigDecimal counterMinQty = null;
-          BigDecimal counterMaxQty = null;
-          BigDecimal counterMaxQtyFallback = null;
+      BigDecimal priceStepSize = null;
 
-          Instrument currentCurrencyPair =
-              new FuturesContract(
-                  new CurrencyPair(
-                      futureSymbol.getBaseAsset() + "/" + futureSymbol.getQuoteAsset()),
-                  "PERP");
+      BigDecimal counterMinQty = null;
+      BigDecimal counterMaxQty = null;
+      BigDecimal counterMaxQtyFallback = null;
 
-          for (Filter filter : futureSymbol.getFilters()) {
-            switch (filter.getFilterType()) {
-              case "PRICE_FILTER":
-                priceStepSize = new BigDecimal(filter.getTickSize()).stripTrailingZeros();
-                pairPrecision = Math.min(pairPrecision, numberOfDecimals(filter.getTickSize()));
-                // why was here maxPrice as maxQty? used as fallback, but...
-                counterMaxQtyFallback = new BigDecimal(filter.getMaxPrice()).stripTrailingZeros();
-                break;
-              case "LOT_SIZE":
-                amountPrecision = Math.min(amountPrecision, numberOfDecimals(filter.getStepSize()));
-                minQty = new BigDecimal(filter.getMinQty()).stripTrailingZeros();
-                maxQty = new BigDecimal(filter.getMaxQty()).stripTrailingZeros();
-                stepSize = new BigDecimal(filter.getStepSize()).stripTrailingZeros();
-                break;
-              // FUTURES
-              case "MIN_NOTIONAL":
-                counterMinQty =
-                    (filter.getNotional() != null)
-                        ? new BigDecimal(filter.getNotional()).stripTrailingZeros()
-                        : null;
-                break;
-              // SPOT
-              case "NOTIONAL":
-                counterMinQty =
-                    (filter.getMinNotional() != null)
-                        ? new BigDecimal(filter.getMinNotional()).stripTrailingZeros()
-                        : null;
-                counterMaxQty =
-                    (filter.getMaxNotional() != null)
-                        ? new BigDecimal(filter.getMaxNotional()).stripTrailingZeros()
-                        : null;
-                break;
-            }
-          }
+      Instrument currentCurrencyPair =
+          new FuturesContract(
+              new CurrencyPair(
+                  futureSymbol.getBaseAsset() + "/" + futureSymbol.getQuoteAsset()),
+              "PERP");
 
-          if (counterMaxQty == null) {
-            counterMaxQty = counterMaxQtyFallback;
-          }
-
-          InstrumentStatus status = mapBinanceStatus(futureSymbol.getStatus());
-          Instant listingDate =
-              futureSymbol.getOnboardDate() != null && futureSymbol.getOnboardDate() > 0
-                  ? Instant.ofEpochMilli(futureSymbol.getOnboardDate())
-                  : null;
-          Instant delistingDate = null;
-          Instant expirationDate = null;
-          Long deliveryDate = futureSymbol.getDeliveryDate();
-          if (deliveryDate != null
-              && deliveryDate > 0
-              && deliveryDate != NO_DELIVERY_DATE_SENTINEL) {
-            if (status == InstrumentStatus.DELISTING) {
-              delistingDate = Instant.ofEpochMilli(deliveryDate);
-            } else {
-              expirationDate = Instant.ofEpochMilli(deliveryDate);
-            }
-          }
-
-          exchangeMetaData
-              .getInstruments()
-              .put(
-                  currentCurrencyPair,
-                  InstrumentMetaData.builder()
-                      .minimumAmount(minQty)
-                      .maximumAmount(maxQty)
-                      .counterMinimumAmount(counterMinQty)
-                      .counterMaximumAmount(counterMaxQty)
-                      .volumeScale(amountPrecision)
-                      .priceScale(pairPrecision)
-                      .priceStepSize(priceStepSize)
-                      .amountStepSize(stepSize)
-                      .marketOrderEnabled(
-                          Arrays.asList(futureSymbol.getOrderTypes()).contains("MARKET"))
-                      .status(status)
-                      .statusRaw(futureSymbol.getStatus())
-                      .orderRestriction(mapBinanceRestriction(futureSymbol.getStatus()))
-                      .listingDate(listingDate)
-                      .delistingDate(delistingDate)
-                      .expirationDate(expirationDate)
-                      .specialTreatment(false)
-                      .build());
+      for (Filter filter : futureSymbol.getFilters()) {
+        switch (filter.getFilterType()) {
+          case "PRICE_FILTER":
+            priceStepSize = new BigDecimal(filter.getTickSize()).stripTrailingZeros();
+            pairPrecision = Math.min(pairPrecision, numberOfDecimals(filter.getTickSize()));
+            // why was here maxPrice as maxQty? used as fallback, but...
+            counterMaxQtyFallback = new BigDecimal(filter.getMaxPrice()).stripTrailingZeros();
+            break;
+          case "LOT_SIZE":
+            amountPrecision = Math.min(amountPrecision, numberOfDecimals(filter.getStepSize()));
+            minQty = new BigDecimal(filter.getMinQty()).stripTrailingZeros();
+            maxQty = new BigDecimal(filter.getMaxQty()).stripTrailingZeros();
+            stepSize = new BigDecimal(filter.getStepSize()).stripTrailingZeros();
+            break;
+          // FUTURES
+          case "MIN_NOTIONAL":
+            counterMinQty =
+                (filter.getNotional() != null)
+                    ? new BigDecimal(filter.getNotional()).stripTrailingZeros()
+                    : null;
+            break;
+          // SPOT
+          case "NOTIONAL":
+            counterMinQty =
+                (filter.getMinNotional() != null)
+                    ? new BigDecimal(filter.getMinNotional()).stripTrailingZeros()
+                    : null;
+            counterMaxQty =
+                (filter.getMaxNotional() != null)
+                    ? new BigDecimal(filter.getMaxNotional()).stripTrailingZeros()
+                    : null;
+            break;
         }
       }
+
+      if (counterMaxQty == null) {
+        counterMaxQty = counterMaxQtyFallback;
+      }
+
+      InstrumentStatus status = mapBinanceStatus(futureSymbol.getStatus());
+      Instant listingDate =
+          futureSymbol.getOnboardDate() != null && futureSymbol.getOnboardDate() > 0
+              ? Instant.ofEpochMilli(futureSymbol.getOnboardDate())
+              : null;
+      Instant delistingDate = null;
+      Instant expirationDate = null;
+      Long deliveryDate = futureSymbol.getDeliveryDate();
+      if (deliveryDate != null && deliveryDate > 0 && deliveryDate != NO_DELIVERY_DATE_SENTINEL) {
+        if (status == InstrumentStatus.DELISTING || status == InstrumentStatus.DELISTED) {
+          // A closed contract's delivery date is the moment it stopped trading
+          delistingDate = Instant.ofEpochMilli(deliveryDate);
+        } else {
+          expirationDate = Instant.ofEpochMilli(deliveryDate);
+        }
+      }
+
+      exchangeMetaData
+          .getInstruments()
+          .put(
+              currentCurrencyPair,
+              InstrumentMetaData.builder()
+                  .minimumAmount(minQty)
+                  .maximumAmount(maxQty)
+                  .counterMinimumAmount(counterMinQty)
+                  .counterMaximumAmount(counterMaxQty)
+                  .volumeScale(amountPrecision)
+                  .priceScale(pairPrecision)
+                  .priceStepSize(priceStepSize)
+                  .amountStepSize(stepSize)
+                  .marketOrderEnabled(Arrays.asList(futureSymbol.getOrderTypes()).contains("MARKET"))
+                  .status(status)
+                  .statusRaw(futureSymbol.getStatus())
+                  .orderRestriction(mapBinanceRestriction(futureSymbol.getStatus()))
+                  .listingDate(listingDate)
+                  .delistingDate(delistingDate)
+                  .expirationDate(expirationDate)
+                  .specialTreatment(false)
+                  .build());
     }
   }
 
