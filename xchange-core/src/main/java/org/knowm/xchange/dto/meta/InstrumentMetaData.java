@@ -1,5 +1,6 @@
 package org.knowm.xchange.dto.meta;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -123,10 +124,14 @@ public class InstrumentMetaData implements Serializable {
   /**
    * Tells whether new orders can currently be placed on this instrument: it must be {@link
    * InstrumentStatus#TRADING} and not restricted to cancellations only. A null {@code status} (an
-   * exchange that reports no status) is not considered tradable.
+   * exchange that reports no status) is not considered tradable. The value is derived from {@code
+   * status} and {@code orderRestriction}, so it is ignored by JSON serialization: a read-only
+   * {@code tradable} key would make the metadata unreadable by mappers that fail on unknown
+   * properties.
    *
    * @return true if the instrument is open for trading without a cancel-only restriction
    */
+  @JsonIgnore
   public boolean isTradable() {
     return status == InstrumentStatus.TRADING
         && (orderRestriction == null || orderRestriction != OrderRestriction.CANCEL_ONLY);
