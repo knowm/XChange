@@ -238,6 +238,7 @@ public class GateioAdapters {
         .marketOrderEnabled(true)
         .status(status)
         .statusRaw(gateioInstrumentDetails.getStatus())
+        .orderRestriction(mapFuturesOrderRestriction(status))
         .listingDate(nullUnlessEpoch(gateioInstrumentDetails.getLaunchTime()))
         .delistingDate(
             nullUnlessEpoch(resolveFuturesDelistingDate(gateioInstrumentDetails, status)))
@@ -274,10 +275,21 @@ public class GateioAdapters {
   }
 
   /**
+   * Maps the order restriction Gate applies to a contract that is being delisted: the API rejects
+   * anything but a reduce-only or closing order ({@code CONTRACT_IN_DELISTING}).
+   *
+   * @param status the already-mapped instrument status
+   * @return {@link OrderRestriction#REDUCE_ONLY} while delisting, otherwise null
+   */
+  static OrderRestriction mapFuturesOrderRestriction(InstrumentStatus status) {
+    return status == InstrumentStatus.DELISTING ? OrderRestriction.REDUCE_ONLY : null;
+  }
+
+  /**
    * Resolves the delisting date of a futures contract. Gate reports {@code delisting_time} for
-   * contracts approaching or in delisting, but for an already-delisted contract it may be absent, or
-   * arrive as the epoch-zero sentinel that means "no date", while {@code delisted_time} is filled;
-   * only then does the resolved date fall back to {@code delisted_time}.
+   * contracts approaching or in delisting, but for an already-delisted contract it may be absent,
+   * or arrive as the epoch-zero sentinel that means "no date", while {@code delisted_time} is
+   * filled; only then does the resolved date fall back to {@code delisted_time}.
    *
    * @param details the raw contract details
    * @param status the already-mapped instrument status

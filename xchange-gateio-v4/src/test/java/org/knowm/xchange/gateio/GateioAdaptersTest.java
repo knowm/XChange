@@ -190,7 +190,7 @@ class GateioAdaptersTest {
       // "trading" status overridden to DELISTING by in_delisting=true
       assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTING);
       assertThat(metaData.getStatusRaw()).isEqualTo("trading");
-      assertThat(metaData.getOrderRestriction()).isNull();
+      assertThat(metaData.getOrderRestriction()).isEqualTo(OrderRestriction.REDUCE_ONLY);
       // contract dates arrive as unix SECONDS from the live API, never as milliseconds
       assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochSecond(1658408400L));
       assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1704067200L));
@@ -329,6 +329,18 @@ class GateioAdaptersTest {
     assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.HALTED);
     assertThat(metaData.getStatusRaw()).isEqualTo("circuit_breaker");
     assertThat(metaData.getOrderRestriction()).isNull();
+  }
+
+  @Test
+  void instrumentToInstrumentMetaData_delistingAllowsOnlyReduceOnly() throws Exception {
+    String json = futuresJson("delisting", 1658408400L, 1796785200L, null);
+    GateioInstrumentDetails details =
+        ObjectMapperHelper.readValue(json, GateioInstrumentDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTING);
+    assertThat(metaData.getOrderRestriction()).isEqualTo(OrderRestriction.REDUCE_ONLY);
   }
 
   @Test
