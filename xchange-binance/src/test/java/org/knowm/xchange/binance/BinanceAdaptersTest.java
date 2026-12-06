@@ -344,6 +344,113 @@ class BinanceAdaptersTest {
   }
 
   @Test
+  void adaptExchangeMetaDataSkipsSymbolsWithoutFiltersOrOrderTypes() {
+
+    Symbol valid = new Symbol();
+    valid.setSymbol("BTCUSDT");
+    valid.setBaseAsset("BTC");
+    valid.setQuoteAsset("USDT");
+    valid.setStatus("TRADING");
+    valid.setBaseAssetPrecision("8");
+    valid.setQuotePrecision("8");
+    valid.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    valid.setFilters(new Filter[0]);
+
+    Symbol withoutFilters = new Symbol();
+    withoutFilters.setSymbol("ETHUSDT");
+    withoutFilters.setBaseAsset("ETH");
+    withoutFilters.setQuoteAsset("USDT");
+    withoutFilters.setStatus("TRADING");
+    withoutFilters.setBaseAssetPrecision("8");
+    withoutFilters.setQuotePrecision("8");
+    withoutFilters.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+
+    Symbol withoutOrderTypes = new Symbol();
+    withoutOrderTypes.setSymbol("LTCUSDT");
+    withoutOrderTypes.setBaseAsset("LTC");
+    withoutOrderTypes.setQuoteAsset("USDT");
+    withoutOrderTypes.setStatus("TRADING");
+    withoutOrderTypes.setBaseAssetPrecision("8");
+    withoutOrderTypes.setQuotePrecision("8");
+    withoutOrderTypes.setFilters(new Filter[0]);
+
+    ExchangeMetaData metaData =
+        BinanceAdapters.adaptExchangeMetaData(
+            BinanceExchangeInfo.builder()
+                .symbols(Arrays.asList(valid, withoutFilters, withoutOrderTypes))
+                .build(),
+            Collections.<String, AssetDetail>emptyMap());
+
+    assertThat(metaData.getInstruments()).containsOnlyKeys(new CurrencyPair("BTC/USDT"));
+    assertThat(metaData.getCurrencies()).containsOnlyKeys(Currency.BTC, Currency.USDT);
+  }
+
+  @Test
+  void adaptExchangeMetaDataKeepsSymbolWithoutStatus() {
+
+    Symbol symbol = new Symbol();
+    symbol.setSymbol("BTCUSDT");
+    symbol.setBaseAsset("BTC");
+    symbol.setQuoteAsset("USDT");
+    symbol.setBaseAssetPrecision("8");
+    symbol.setQuotePrecision("8");
+    symbol.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    symbol.setFilters(new Filter[0]);
+
+    ExchangeMetaData metaData =
+        BinanceAdapters.adaptExchangeMetaData(
+            BinanceExchangeInfo.builder().symbols(Collections.singletonList(symbol)).build(),
+            Collections.<String, AssetDetail>emptyMap());
+
+    InstrumentMetaData instrumentMetaData =
+        metaData.getInstruments().get(new CurrencyPair("BTC/USDT"));
+    assertThat(instrumentMetaData).isNotNull();
+    assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.UNKNOWN);
+    assertThat(instrumentMetaData.getStatusRaw()).isNull();
+    assertThat(instrumentMetaData.getOrderRestriction()).isNull();
+  }
+
+  @Test
+  void adaptFutureExchangeMetaDataSkipsSymbolWithoutIdentityOrFilters() {
+
+    Symbol valid = new Symbol();
+    valid.setSymbol("BTCUSDT");
+    valid.setBaseAsset("BTC");
+    valid.setQuoteAsset("USDT");
+    valid.setStatus("TRADING");
+    valid.setContractType("PERPETUAL");
+    valid.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    valid.setFilters(new Filter[0]);
+
+    Symbol withoutBaseAsset = new Symbol();
+    withoutBaseAsset.setSymbol("ETHUSDT");
+    withoutBaseAsset.setQuoteAsset("USDT");
+    withoutBaseAsset.setStatus("TRADING");
+    withoutBaseAsset.setContractType("PERPETUAL");
+    withoutBaseAsset.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    withoutBaseAsset.setFilters(new Filter[0]);
+
+    Symbol withoutFilters = new Symbol();
+    withoutFilters.setSymbol("LTCUSDT");
+    withoutFilters.setBaseAsset("LTC");
+    withoutFilters.setQuoteAsset("USDT");
+    withoutFilters.setStatus("TRADING");
+    withoutFilters.setContractType("PERPETUAL");
+    withoutFilters.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+
+    BinanceExchangeInfo exchangeInfo =
+        BinanceExchangeInfo.builder()
+            .symbols(Arrays.asList(valid, withoutBaseAsset, withoutFilters))
+            .build();
+    ExchangeMetaData metaData =
+        new ExchangeMetaData(new HashMap<>(), new HashMap<>(), null, null, true);
+    BinanceAdapters.adaptFutureExchangeMetaData(metaData, exchangeInfo);
+
+    assertThat(metaData.getInstruments())
+        .containsOnlyKeys(new FuturesContract(new CurrencyPair("BTC/USDT"), "PERP"));
+  }
+
+  @Test
   void adaptFutureExchangeMetaDataIncludesClosedSymbol() {
 
     Symbol symbol = new Symbol();

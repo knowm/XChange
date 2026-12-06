@@ -60,9 +60,9 @@ public class BinanceAdapters {
   private static final long NO_DELIVERY_DATE_SENTINEL = 4133404800000L;
 
   /**
-   * Contract types the metadata adapters skip for now: dated contracts (quarters) share the same
-   * {@link FuturesContract} key as their perpetual and need a prompt derived from the delivery
-   * date, TradFi perpetual contracts need their own instrument shape.
+   * Contract types the futures metadata adapter skips for now: dated contracts (quarters) share the
+   * same {@link FuturesContract} key as their perpetual and need a prompt derived from the delivery
+   * date; TradFi perpetual contracts need their own instrument shape.
    */
   private static final Set<String> EXCLUDED_CONTRACT_TYPES =
       Set.of("TRADIFI_PERPETUAL", "CURRENT_QUARTER", "NEXT_QUARTER");
@@ -520,9 +520,16 @@ public class BinanceAdapters {
       if (contractType != null && EXCLUDED_CONTRACT_TYPES.contains(contractType)) {
         continue;
       }
+      if (!ObjectUtils.allNotNull(
+          futureSymbol.getBaseAsset(),
+          futureSymbol.getQuoteAsset(),
+          futureSymbol.getFilters(),
+          futureSymbol.getOrderTypes())) {
+        continue;
+      }
 
       // Every listed contract is exposed whatever its status, only the excluded contract types
-      // above are skipped
+      // above and incomplete symbol entries are skipped
       int pairPrecision = 8;
       int amountPrecision = 8;
 
@@ -636,7 +643,9 @@ public class BinanceAdapters {
           symbol.getBaseAsset(),
           symbol.getQuoteAsset(),
           symbol.getBaseAssetPrecision(),
-          symbol.getQuotePrecision())) {
+          symbol.getQuotePrecision(),
+          symbol.getFilters(),
+          symbol.getOrderTypes())) {
         continue;
       }
 
