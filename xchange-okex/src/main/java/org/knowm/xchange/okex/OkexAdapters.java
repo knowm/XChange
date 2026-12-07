@@ -579,6 +579,8 @@ public class OkexAdapters {
    */
   static InstrumentStatus mapOkexStatus(String raw) {
     if (raw == null) {
+      // OKX always reports "state"; a null value is deliberately mapped to UNKNOWN,
+      // matching other adapters, while statusRaw preserves the exact reported value.
       return InstrumentStatus.UNKNOWN;
     }
     switch (raw) {

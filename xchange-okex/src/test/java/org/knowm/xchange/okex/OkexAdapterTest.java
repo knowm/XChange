@@ -763,6 +763,18 @@ class OkexAdapterTest {
         .isEqualByComparingTo(new BigDecimal("10"));
   }
 
+  @Test
+  void adaptMissingStateMapsToUnknown() throws Exception {
+    String json =
+        "{\"instId\":\"BTC-USDT\",\"instType\":\"SPOT\",\"listTime\":\"\",\"expTime\":\"\","
+            + "\"minSz\":\"0.01\",\"lotSz\":\"0.01\",\"tickSz\":\"0.1\"}";
+    OkexInstrument instrument = parseJsonInstrument(json);
+    assertThat(instrument.getState()).isNull();
+    InstrumentMetaData md = adaptSingleInstrument(instrument);
+    assertThat(md.getStatus()).isEqualTo(InstrumentStatus.UNKNOWN);
+    assertThat(md.getStatusRaw()).isNull();
+  }
+
   private static InstrumentMetaData adaptSingleInstrument(OkexInstrument instrument)
       throws Exception {
     return OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null)
@@ -829,6 +841,10 @@ class OkexAdapterTest {
             lotSize,
             tickSize,
             contractValue == null ? "" : ",\"ctVal\":\"" + contractValue + "\"");
+    return new ObjectMapper().readValue(json, OkexInstrument.class);
+  }
+
+  private static OkexInstrument parseJsonInstrument(String json) throws Exception {
     return new ObjectMapper().readValue(json, OkexInstrument.class);
   }
 }
