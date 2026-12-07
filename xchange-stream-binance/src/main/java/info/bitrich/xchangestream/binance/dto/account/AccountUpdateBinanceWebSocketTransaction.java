@@ -106,16 +106,7 @@ public class AccountUpdateBinanceWebSocketTransaction extends BaseBinanceWebSock
     }
 
     public OpenPosition toOpenPosition(boolean isFuture) {
-      return OpenPosition.builder()
-          .instrument(adaptSymbol(symbol, isFuture))
-          .price(entryPrice)
-          .size(positionAmount.abs())
-          .type(
-              positionAmount.compareTo(BigDecimal.ZERO) >= 0
-                  ? OpenPosition.Type.LONG
-                  : OpenPosition.Type.SHORT)
-          .unRealisedPnl(unrealizedPnl)
-          .build();
+      return toOpenPosition(adaptSymbol(symbol, isFuture));
     }
 
     public OpenPosition toOpenPosition(Instrument instrument) {

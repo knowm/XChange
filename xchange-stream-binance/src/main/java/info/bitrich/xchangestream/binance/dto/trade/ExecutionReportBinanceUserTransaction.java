@@ -102,21 +102,7 @@ public class ExecutionReportBinanceUserTransaction extends ProductBinanceWebSock
   }
 
   public UserTrade toUserTrade(boolean isFuture) {
-    if (executionType != ExecutionType.TRADE) throw new IllegalStateException("Not a trade");
-    return UserTrade.builder()
-        .type(BinanceAdapters.convert(side))
-        .originalAmount(lastExecutedQuantity)
-        .instrument(BinanceAdapters.adaptSymbol(symbol, isFuture))
-        .price(lastExecutedPrice)
-        .timestamp(getEventTime())
-        .id(Long.toString(tradeId))
-        .orderId(Long.toString(orderId))
-        .feeAmount(commissionAmount)
-        .feeCurrency(
-            commissionAsset != null && !commissionAsset.isEmpty()
-                ? Currency.getInstance(commissionAsset)
-                : null)
-        .build();
+    return toUserTrade(BinanceAdapters.adaptSymbol(symbol, isFuture));
   }
 
   public UserTrade toUserTrade(Instrument instrument) {
@@ -158,12 +144,9 @@ public class ExecutionReportBinanceUserTransaction extends ProductBinanceWebSock
                 BigDecimal.ZERO,
                 timestamp),
             isFuture);
-    // Note: the commission (n) reported in an executionReport is the commission of
-    // the last
-    // fill only, while Order.fee is defined as the total of all fees for the order,
-    // so it is
-    // deliberately not set here; the per-fill fee is available on the UserTrade
-    // stream.
+    // Note: the commission (n) reported in an executionReport is the commission of the last
+    // fill only, while Order.fee is defined as the total of all fees for the order, so it is
+    // deliberately not set here; the per-fill fee is available on the UserTrade stream.
     if (commissionAsset != null && !commissionAsset.isEmpty()) {
       order.setFeeCurrency(Currency.getInstance(commissionAsset));
     }

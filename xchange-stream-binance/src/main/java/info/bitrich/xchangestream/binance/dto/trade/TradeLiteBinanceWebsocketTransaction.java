@@ -56,16 +56,7 @@ public class TradeLiteBinanceWebsocketTransaction extends BaseBinanceWebSocketTr
   }
 
   public UserTrade toUserTrade(boolean isFuture) {
-    return UserTrade.builder()
-        .type(BinanceAdapters.convert(side))
-        .originalAmount(lastFilledQuantity)
-        .instrument(adaptSymbol(symbol, isFuture))
-        .price(lastFilledPrice)
-        .timestamp(new Date(transactionTime))
-        .id(Long.toString(tradeId))
-        .orderId(Long.toString(orderId))
-        .orderUserReference(clientOrderId)
-        .build();
+    return toUserTrade(adaptSymbol(symbol, isFuture));
   }
 
   public UserTrade toUserTrade(Instrument instrument) {
