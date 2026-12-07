@@ -768,15 +768,22 @@ class OkexAdapterTest {
   }
 
   @Test
-  void adaptMissingStateMapsToUnknown() throws Exception {
+  void adaptMissingStateLeavesStatusUnset() throws Exception {
     String json =
         "{\"instId\":\"BTC-USDT\",\"instType\":\"SPOT\",\"listTime\":\"\",\"expTime\":\"\","
             + "\"minSz\":\"0.01\",\"lotSz\":\"0.01\",\"tickSz\":\"0.1\"}";
     OkexInstrument instrument = parseJsonInstrument(json);
     assertThat(instrument.getState()).isNull();
     InstrumentMetaData md = adaptSingleInstrument(instrument);
-    assertThat(md.getStatus()).isEqualTo(InstrumentStatus.UNKNOWN);
+    assertThat(md.getStatus()).isNull();
     assertThat(md.getStatusRaw()).isNull();
+    assertThat(md.isTradable()).isTrue();
+  }
+
+  @Test
+  void mapUnknownReportedStateToUnknown() {
+    assertThat(OkexAdapters.mapOkexStatus("some_future_state")).isEqualTo(InstrumentStatus.UNKNOWN);
+    assertThat(OkexAdapters.mapOkexRestriction("some_future_state")).isNull();
   }
 
   @Test

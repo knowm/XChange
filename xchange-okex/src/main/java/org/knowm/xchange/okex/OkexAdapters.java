@@ -575,13 +575,14 @@ public class OkexAdapters {
    * Maps a raw OKX instrument state to an {@link InstrumentStatus}.
    *
    * @param raw the raw state string from the exchange, may be null
-   * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
+   * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for a reported but unmapped value,
+   *     or null when the exchange reported no state at all
    */
   static InstrumentStatus mapOkexStatus(String raw) {
     if (raw == null) {
-      // OKX always reports "state"; a null value is deliberately mapped to UNKNOWN,
-      // matching other adapters, while statusRaw preserves the exact reported value.
-      return InstrumentStatus.UNKNOWN;
+      // An unreported status is deliberately left unset: InstrumentMetaData#isTradable() treats an
+      // unreported status as tradable, while UNKNOWN marks a value this mapping cannot interpret.
+      return null;
     }
     switch (raw) {
       case "live":
