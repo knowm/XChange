@@ -39,6 +39,7 @@ import org.knowm.xchange.okex.dto.trade.OkexAmendOrderRequest;
 import org.knowm.xchange.okex.dto.trade.OkexOrderDetails;
 import org.knowm.xchange.okex.dto.trade.OkexOrderFlags;
 import org.knowm.xchange.okex.dto.trade.OkexOrderRequest;
+import org.knowm.xchange.utils.OrderValuesHelper;
 
 class OkexAdapterTest {
 
@@ -739,6 +740,38 @@ class OkexAdapterTest {
     return adaptSingleInstrument(instId, instType, state, listTime, expTime, "0.1");
   }
 
+  @Test
+  void volumeScaleMatchesSpotLotSize() throws Exception {
+    OkexInstrument instrument =
+        parseInstrument("BTC-PLN", "SPOT", "live", "", "", "0.00001", "0.00000001", "0.1", null);
+    InstrumentMetaData md = adaptSingleInstrument(instrument);
+    assertThat(md.getVolumeScale()).isEqualTo(8);
+    assertThat(md.getAmountStepSize()).isEqualByComparingTo(new BigDecimal("0.00000001"));
+    assertThat(new OrderValuesHelper(md).adjustAmount(new BigDecimal("0.00000003")))
+        .isEqualByComparingTo(new BigDecimal("0.00000003"));
+  }
+
+  @Test
+  void volumeScaleMatchesConvertedSwapLotSize() throws Exception {
+    OkexInstrument instrument =
+        parseInstrument("DOGE-USDT-SWAP", "SWAP", "live", "", "", "0.01", "0.01", "0.1", "1000");
+    InstrumentMetaData md = adaptSingleInstrument(instrument);
+    assertThat(md.getMinimumAmount()).isEqualByComparingTo(new BigDecimal("10"));
+    assertThat(md.getVolumeScale()).isEqualTo(0);
+    assertThat(md.getAmountStepSize()).isEqualByComparingTo(new BigDecimal("10"));
+    assertThat(new OrderValuesHelper(md).adjustAmount(new BigDecimal("12")))
+        .isEqualByComparingTo(new BigDecimal("10"));
+  }
+
+  private static InstrumentMetaData adaptSingleInstrument(OkexInstrument instrument)
+      throws Exception {
+    return OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null)
+        .getInstruments()
+        .values()
+        .iterator()
+        .next();
+  }
+
   private static InstrumentMetaData adaptSingleInstrument(
       String instId,
       String instType,
@@ -747,13 +780,9 @@ class OkexAdapterTest {
       String expTime,
       String tickSize)
       throws Exception {
-    OkexInstrument instrument =
-        parseInstrument(instId, instType, state, listTime, expTime, "0.01", "0.01", tickSize);
-    return OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null)
-        .getInstruments()
-        .values()
-        .iterator()
-        .next();
+    return adaptSingleInstrument(
+        parseInstrument(
+            instId, instType, state, listTime, expTime, "0.01", "0.01", tickSize, null));
   }
 
   private static OkexInstrument parseInstrument(
@@ -772,11 +801,34 @@ class OkexAdapterTest {
       String lotSize,
       String tickSize)
       throws Exception {
+    return parseInstrument(
+        instId, instType, state, listTime, expTime, minSize, lotSize, tickSize, null);
+  }
+
+  private static OkexInstrument parseInstrument(
+      String instId,
+      String instType,
+      String state,
+      String listTime,
+      String expTime,
+      String minSize,
+      String lotSize,
+      String tickSize,
+      String contractValue)
+      throws Exception {
     String json =
         String.format(
             "{\"instId\":\"%s\",\"instType\":\"%s\",\"state\":\"%s\",\"listTime\":\"%s\","
-                + "\"expTime\":\"%s\",\"minSz\":\"%s\",\"lotSz\":\"%s\",\"tickSz\":\"%s\"}",
-            instId, instType, state, listTime, expTime, minSize, lotSize, tickSize);
+                + "\"expTime\":\"%s\",\"minSz\":\"%s\",\"lotSz\":\"%s\",\"tickSz\":\"%s\"%s}",
+            instId,
+            instType,
+            state,
+            listTime,
+            expTime,
+            minSize,
+            lotSize,
+            tickSize,
+            contractValue == null ? "" : ",\"ctVal\":\"" + contractValue + "\"");
     return new ObjectMapper().readValue(json, OkexInstrument.class);
   }
 }

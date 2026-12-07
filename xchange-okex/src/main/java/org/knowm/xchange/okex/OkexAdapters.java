@@ -518,6 +518,12 @@ public class OkexAdapters {
       boolean expiresByContract =
           OkexInstType.FUTURES.name().equals(instrument.getInstrumentType())
               || OkexInstType.OPTION.name().equals(instrument.getInstrumentType());
+      BigDecimal lotSize = new BigDecimal(instrument.getLotSize());
+      BigDecimal amountStepSize =
+          instrument.getInstrumentType().equals(OkexInstType.SWAP.name())
+              ? convertContractSizeToVolume(
+                  lotSize, pair, new BigDecimal(instrument.getContractValue()))
+              : lotSize;
       instrumentMetaData.put(
           pair,
           InstrumentMetaData.builder()
@@ -528,23 +534,8 @@ public class OkexAdapters {
                           pair,
                           new BigDecimal(instrument.getContractValue()))
                       : new BigDecimal(instrument.getMinSize()))
-              .volumeScale(
-                  (instrument.getInstrumentType().equals(OkexInstType.SWAP.name()))
-                      ? convertContractSizeToVolume(
-                              new BigDecimal(instrument.getMinSize()),
-                              pair,
-                              new BigDecimal(instrument.getContractValue()))
-                          .scale()
-                      : Math.max(numberOfDecimals(new BigDecimal(instrument.getMinSize())), 0))
-              .amountStepSize(
-                  BigDecimal.ONE.movePointLeft(
-                      (instrument.getInstrumentType().equals(OkexInstType.SWAP.name()))
-                          ? convertContractSizeToVolume(
-                                  new BigDecimal(instrument.getLotSize()),
-                                  pair,
-                                  new BigDecimal(instrument.getContractValue()))
-                              .scale()
-                          : Math.max(numberOfDecimals(new BigDecimal(instrument.getLotSize())), 0)))
+              .volumeScale(numberOfDecimals(amountStepSize))
+              .amountStepSize(amountStepSize)
               .contractValue(
                   (instrument.getInstrumentType().equals(OkexInstType.SWAP.name()))
                       ? new BigDecimal(instrument.getContractValue())
