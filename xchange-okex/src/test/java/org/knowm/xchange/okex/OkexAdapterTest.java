@@ -775,6 +775,13 @@ class OkexAdapterTest {
     assertThat(md.getStatusRaw()).isNull();
   }
 
+  @Test
+  void adaptExpiredStateMapsToDelisted() throws Exception {
+    InstrumentMetaData md = adaptSingleInstrument("BTC-USDT", "SPOT", "expired", "", "");
+    assertThat(md.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(md.getStatusRaw()).isEqualTo("expired");
+  }
+
   private static InstrumentMetaData adaptSingleInstrument(OkexInstrument instrument)
       throws Exception {
     return OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null)

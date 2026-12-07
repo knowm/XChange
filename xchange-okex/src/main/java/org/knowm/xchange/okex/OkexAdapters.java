@@ -595,6 +595,8 @@ public class OkexAdapters {
       case "settling":
         return InstrumentStatus.DELISTING;
       case "expired":
+        // Per spec, OKX "expired" maps to DELISTED; EXPIRED is reserved for the contract
+        // expiry states reported by other adapters.
         return InstrumentStatus.DELISTED;
       default:
         return InstrumentStatus.UNKNOWN;
