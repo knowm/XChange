@@ -810,22 +810,26 @@ class OkexAdapterTest {
 
   static Stream<Arguments> okxStatusRows() {
     return Stream.of(
-        Arguments.of("live", InstrumentStatus.TRADING),
-        Arguments.of("post_only", InstrumentStatus.TRADING),
-        Arguments.of("suspend", InstrumentStatus.HALTED),
-        Arguments.of("rebase", InstrumentStatus.HALTED),
-        Arguments.of("preopen", InstrumentStatus.PENDING_LISTING),
-        Arguments.of("settling", InstrumentStatus.DELISTING),
-        Arguments.of("expired", InstrumentStatus.DELISTED),
-        Arguments.of("test", InstrumentStatus.UNKNOWN));
+        Arguments.of("live", InstrumentStatus.TRADING, null),
+        Arguments.of("post_only", InstrumentStatus.TRADING, OrderRestriction.POST_ONLY),
+        Arguments.of("suspend", InstrumentStatus.HALTED, null),
+        Arguments.of("rebase", InstrumentStatus.HALTED, null),
+        Arguments.of("preopen", InstrumentStatus.PENDING_LISTING, null),
+        Arguments.of("settling", InstrumentStatus.DELISTING, null),
+        Arguments.of("expired", InstrumentStatus.DELISTED, null),
+        Arguments.of("test", InstrumentStatus.UNKNOWN, null),
+        Arguments.of("some_future_state", InstrumentStatus.UNKNOWN, null));
   }
 
   @ParameterizedTest
   @MethodSource("okxStatusRows")
-  void mapAllOkxStatuses(String state, InstrumentStatus expected) throws Exception {
+  void mapAllOkxStatuses(
+      String state, InstrumentStatus expected, OrderRestriction expectedRestriction)
+      throws Exception {
     InstrumentMetaData md = adaptSingleInstrument("BTC-USDT", "SPOT", state, "", "");
     assertThat(md.getStatus()).isEqualTo(expected);
     assertThat(md.getStatusRaw()).isEqualTo(state);
+    assertThat(md.getOrderRestriction()).isEqualTo(expectedRestriction);
   }
 
   @Test
