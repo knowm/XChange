@@ -717,6 +717,21 @@ class OkexAdapterTest {
   }
 
   @Test
+  void indexInstIdCodesSkipsUnparseableInstrumentIds() throws Exception {
+    OkexInstrument valid =
+        parseJsonInstrument(
+            "{\"instId\":\"BTC-USDT\",\"instType\":\"SPOT\",\"state\":\"live\",\"instIdCode\":\"1\"}");
+    OkexInstrument unparseable =
+        parseJsonInstrument(
+            "{\"instId\":\"BTC-USDT-260327-10000\",\"instType\":\"OPTION\",\"state\":\"live\","
+                + "\"instIdCode\":\"2\"}");
+    OkexAdapters.indexInstIdCodes(List.of(valid, unparseable));
+    assertThat(OkexAdapters.instrumentToInstrumentIdMap).doesNotContainKey(null);
+    assertThat(OkexAdapters.instrumentToInstrumentIdMap)
+        .containsEntry(new CurrencyPair("BTC/USDT"), 1L);
+  }
+
+  @Test
   void adaptPriceDecimalsForNonPowerOfTenTick() throws Exception {
     InstrumentMetaData md = adaptSingleInstrument("BTC-USDT", "SPOT", "live", "", "", "0.05");
     assertThat(md.getPriceScale()).isEqualTo(2);

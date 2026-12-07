@@ -437,6 +437,15 @@ public class OkexAdapters {
     return null;
   }
 
+  static void indexInstIdCodes(List<OkexInstrument> instruments) {
+    for (OkexInstrument instrument : instruments) {
+      Instrument parsed = adaptOkexInstrumentId(instrument.getInstrumentId());
+      if (parsed != null && instrument.getInstIdCode() != null) {
+        instrumentToInstrumentIdMap.put(parsed, Long.parseLong(instrument.getInstIdCode()));
+      }
+    }
+  }
+
   public static String adaptInstrument(Instrument instrument) {
     if (instrument instanceof CurrencyPair) {
       CurrencyPair pair = (CurrencyPair) instrument;
