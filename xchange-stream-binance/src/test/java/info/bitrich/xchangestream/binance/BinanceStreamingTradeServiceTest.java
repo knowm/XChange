@@ -241,20 +241,25 @@ class BinanceStreamingTradeServiceTest {
     testObserver.assertValueCount(1);
     UserTrade trade = testObserver.values().get(0);
     assertThat(trade.getInstrument()).isEqualTo(unmappedPair);
+    assertThat(trade.getType()).isEqualTo(Order.OrderType.BID);
     assertThat(trade.getOriginalAmount()).isEqualByComparingTo("1000");
+    assertThat(trade.getPrice()).isEqualByComparingTo("0.005618");
+    assertThat(trade.getId()).isEqualTo("43249119");
+    assertThat(trade.getOrderId()).isEqualTo("969447355");
   }
 
   @Test
-  void testDeprecatedGetUserTradesSkipsUnmappedSymbol() throws Exception {
-    TestObserver<UserTrade> testObserver = streamingTradeService.getUserTrades(false).test();
+  void testGetUserTradesIgnoresNonTradeExecutionReports() throws Exception {
+    CurrencyPair currencyPair = new CurrencyPair("ASTR/USDT");
+    TestObserver<UserTrade> testObserver = streamingTradeService.getUserTrades(currencyPair).test();
 
-    executionReportSubject.onNext(executionReportFilled("UNKNOWNUSDT"));
+    ObjectNode newOrder = (ObjectNode) executionReportFilled("ASTRUSDT");
+    newOrder.put("x", "NEW");
+    executionReportSubject.onNext(newOrder);
     executionReportSubject.onNext(executionReportFilled("ASTRUSDT"));
 
     testObserver.assertNoErrors();
     testObserver.assertValueCount(1);
-    assertThat(testObserver.values().get(0).getInstrument())
-        .isEqualTo(new CurrencyPair("ASTR/USDT"));
   }
 
   @Test
@@ -303,11 +308,12 @@ class BinanceStreamingTradeServiceTest {
     TestObserver<OpenPosition> testObserver =
         futuresTradeService.getPositionChanges(contract).test();
 
-    accountUpdateSubject.onNext(accountUpdate("UNKNOWNXYZ"));
-    accountUpdateSubject.onNext(accountUpdate("ZZZUSDT"));
+    // one update holding an unmapped symbol first and the requested one second
+    accountUpdateSubject.onNext(accountUpdate("UNKNOWNXYZ", "ZZZUSDT"));
 
     testObserver.assertNoErrors();
-    OpenPosition position = testObserver.values().get(testObserver.values().size() - 1);
+    testObserver.assertValueCount(1);
+    OpenPosition position = testObserver.values().get(0);
     assertThat(position.getInstrument()).isEqualTo(contract);
     assertThat(position.getSize()).isEqualByComparingTo("1.5");
     assertThat(position.getPrice()).isEqualByComparingTo("50000");
@@ -327,11 +333,30 @@ class BinanceStreamingTradeServiceTest {
             BinanceStreamingTradeService.matchesInstrument(
                 "BTCUSD_PERP", new FuturesContract("BTC/USD/PERP")))
         .isTrue();
-    // a dated USD-M contract cannot be told apart from the perpetual by symbol alone
+    assertThat(
+            BinanceStreamingTradeService.matchesInstrument(
+                "BTCUSDT_250328", new FuturesContract("BTC/USDT/250328")))
+        .isTrue();
+    // the perpetual symbol must not match a delivery contract and vice versa
     assertThat(
             BinanceStreamingTradeService.matchesInstrument(
                 "BTCUSDT", new FuturesContract("BTC/USDT/250328")))
         .isFalse();
+    assertThat(
+            BinanceStreamingTradeService.matchesInstrument(
+                "BTCUSDT_250328", new FuturesContract("BTC/USDT/PERP")))
+        .isFalse();
+    assertThat(
+            BinanceStreamingTradeService.matchesInstrument(
+                "BTCUSD_250328", new FuturesContract("BTC/USD/250328")))
+        .isTrue();
+    assertThat(
+            BinanceStreamingTradeService.matchesInstrument(
+                "BTCUSD_PERP", new FuturesContract("BTC/USD/250328")))
+        .isFalse();
+    assertThat(
+            BinanceStreamingTradeService.matchesInstrument("btcusdt", new CurrencyPair("BTC/USDT")))
+        .isTrue();
     assertThat(
             BinanceStreamingTradeService.matchesInstrument("ETHUSDT", new CurrencyPair("BTC/USDT")))
         .isFalse();
@@ -372,12 +397,22 @@ class BinanceStreamingTradeServiceTest {
             + "\"S\":\"BUY\",\"L\":\"100\",\"l\":\"2\",\"t\":3514,\"i\":8886774}");
   }
 
-  private JsonNode accountUpdate(String symbol) throws Exception {
+  private JsonNode accountUpdate(String... symbols) throws Exception {
+    StringBuilder positions = new StringBuilder();
+    for (String symbol : symbols) {
+      if (positions.length() > 0) {
+        positions.append(',');
+      }
+      positions
+          .append("{\"s\":\"")
+          .append(symbol)
+          .append("\",\"pa\":\"1.5\",\"ep\":\"50000\",\"bep\":\"50000\",\"cr\":\"0\",")
+          .append("\"up\":\"10\",\"mt\":\"cross\",\"iw\":\"0\",\"ps\":\"BOTH\"}");
+    }
     return mapper.readTree(
         "{\"e\":\"ACCOUNT_UPDATE\",\"E\":\"1564745798939\",\"T\":1564745798938,"
-            + "\"a\":{\"m\":\"ORDER\",\"B\":[],\"P\":[{\"s\":\""
-            + symbol
-            + "\",\"pa\":\"1.5\",\"ep\":\"50000\",\"bep\":\"50000\",\"cr\":\"0\","
-            + "\"up\":\"10\",\"mt\":\"cross\",\"iw\":\"0\",\"ps\":\"BOTH\"}]}}");
+            + "\"a\":{\"m\":\"ORDER\",\"B\":[],\"P\":["
+            + positions
+            + "]}}");
   }
 }

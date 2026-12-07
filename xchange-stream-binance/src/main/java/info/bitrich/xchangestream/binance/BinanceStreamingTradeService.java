@@ -150,23 +150,22 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
   }
 
   /**
-   * Checks whether a raw Binance symbol (e.g. {@code BTCUSDT}, {@code BTCUSD_PERP}) belongs to the
-   * given instrument. Works without the global symbol mapping, so symbols missing from it are still
-   * matched.
+   * Checks whether a raw Binance symbol belongs to the given instrument, without using the global
+   * symbol mapping, so symbols missing from it are still matched. Comparison is case-insensitive.
+   *
+   * <p>Expected symbols: spot and USD-M perpetual {@code BTCUSDT}, USD-M delivery {@code
+   * BTCUSDT_250328}, COIN-M {@code BTCUSD_PERP} or {@code BTCUSD_250328}.
    */
   static boolean matchesInstrument(String symbol, Instrument instrument) {
     if (symbol == null) {
       return false;
     }
-    boolean inverse = BinanceAdapters.isInverse(instrument);
-    // USD-M symbols carry no prompt, so only perpetual contracts can be matched by symbol.
-    // COIN-M symbols include the prompt (e.g. BTCUSD_PERP), so the symbol check covers it.
-    if (!inverse
-        && instrument instanceof FuturesContract
-        && !"PERP".equals(((FuturesContract) instrument).getPrompt())) {
-      return false;
-    }
-    return BinanceAdapters.toSymbol(instrument, inverse).equalsIgnoreCase(symbol);
+    // Only USD-M perpetuals omit the "_<prompt>" suffix; every other futures symbol carries it.
+    boolean withPrompt =
+        instrument instanceof FuturesContract
+            && (BinanceAdapters.isInverse(instrument)
+                || !"PERP".equals(((FuturesContract) instrument).getPrompt()));
+    return BinanceAdapters.toSymbol(instrument, withPrompt).equalsIgnoreCase(symbol);
   }
 
   @Override
@@ -188,29 +187,14 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
     }
   }
 
-  /**
-   * Streams user trades for all symbols. Trades whose symbol is not in the symbol mapping are
-   * skipped, use {@link #getUserTrades(Instrument, Object...)} to receive those.
-   *
-   * @deprecated use {@link #getUserTrades(Instrument, Object...)}
-   */
-  @Deprecated
   public Observable<UserTrade> getUserTrades(boolean isFuture) {
     if (exchange.isFuturesEnabled()) {
-      return getRawTradeLite()
-          .filter(trade -> isMapped(trade.getSymbol()))
-          .map(tradeList -> tradeList.toUserTrade(isFuture));
+      return getRawTradeLite().map(tradeList -> tradeList.toUserTrade(isFuture));
     } else {
       return getRawExecutionReports()
-          .filter(r -> r.getExecutionType() == ExecutionType.TRADE)
-          .filter(r -> isMapped(r.getSymbol()))
+          .filter(r -> r.getExecutionType().equals(ExecutionType.TRADE))
           .map(binanceExec -> binanceExec.toUserTrade(isFuture));
     }
-  }
-
-  private static boolean isMapped(String symbol) {
-    return symbol != null
-        && (symbol.endsWith("_PERP") || BinanceAdapters.toCurrencyPair(symbol) != null);
   }
 
   @Override
