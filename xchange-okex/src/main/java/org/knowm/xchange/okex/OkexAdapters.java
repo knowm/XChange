@@ -488,8 +488,7 @@ public class OkexAdapters {
   }
 
   private static int numberOfDecimals(BigDecimal value) {
-    double d = value.doubleValue();
-    return -(int) Math.round(Math.log10(d));
+    return Math.max(value.stripTrailingZeros().scale(), 0);
   }
 
   public static ExchangeMetaData adaptToExchangeMetaData(
@@ -551,9 +550,7 @@ public class OkexAdapters {
                       ? new BigDecimal(instrument.getContractValue())
                       : null)
               .priceScale(numberOfDecimals(new BigDecimal(instrument.getTickSize())))
-              .priceStepSize(
-                  BigDecimal.ONE.movePointLeft(
-                      numberOfDecimals(new BigDecimal(instrument.getTickSize()))))
+              .priceStepSize(new BigDecimal(instrument.getTickSize()).stripTrailingZeros())
               .tradingFeeCurrency(Objects.requireNonNull(pair).getCounter())
               .marketOrderEnabled(true)
               .status(mapOkexStatus(instrument.getState()))

@@ -711,10 +711,44 @@ class OkexAdapterTest {
         .isEmpty();
   }
 
+  @Test
+  void adaptPriceDecimalsForNonPowerOfTenTick() throws Exception {
+    InstrumentMetaData md = adaptSingleInstrument("BTC-USDT", "SPOT", "live", "", "", "0.05");
+    assertThat(md.getPriceScale()).isEqualTo(2);
+    assertThat(md.getPriceStepSize()).isEqualByComparingTo(new BigDecimal("0.05"));
+  }
+
+  @Test
+  void adaptPriceDecimalsForIntegerTick() throws Exception {
+    InstrumentMetaData md = adaptSingleInstrument("BTC-USDT", "SPOT", "live", "", "", "5");
+    assertThat(md.getPriceScale()).isEqualTo(0);
+    assertThat(md.getPriceStepSize()).isEqualByComparingTo(new BigDecimal("5"));
+  }
+
+  @Test
+  void adaptPriceDecimalsForSmallestTick() throws Exception {
+    InstrumentMetaData md =
+        adaptSingleInstrument("BTC-USDT", "SPOT", "live", "", "", "0.000000000001");
+    assertThat(md.getPriceScale()).isEqualTo(12);
+    assertThat(md.getPriceStepSize()).isEqualByComparingTo(new BigDecimal("0.000000000001"));
+  }
+
   private static InstrumentMetaData adaptSingleInstrument(
       String instId, String instType, String state, String listTime, String expTime)
       throws Exception {
-    OkexInstrument instrument = parseInstrument(instId, instType, state, listTime, expTime);
+    return adaptSingleInstrument(instId, instType, state, listTime, expTime, "0.1");
+  }
+
+  private static InstrumentMetaData adaptSingleInstrument(
+      String instId,
+      String instType,
+      String state,
+      String listTime,
+      String expTime,
+      String tickSize)
+      throws Exception {
+    OkexInstrument instrument =
+        parseInstrument(instId, instType, state, listTime, expTime, "0.01", "0.01", tickSize);
     return OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null)
         .getInstruments()
         .values()
@@ -725,11 +759,24 @@ class OkexAdapterTest {
   private static OkexInstrument parseInstrument(
       String instId, String instType, String state, String listTime, String expTime)
       throws Exception {
+    return parseInstrument(instId, instType, state, listTime, expTime, "0.01", "0.01", "0.1");
+  }
+
+  private static OkexInstrument parseInstrument(
+      String instId,
+      String instType,
+      String state,
+      String listTime,
+      String expTime,
+      String minSize,
+      String lotSize,
+      String tickSize)
+      throws Exception {
     String json =
         String.format(
             "{\"instId\":\"%s\",\"instType\":\"%s\",\"state\":\"%s\",\"listTime\":\"%s\","
-                + "\"expTime\":\"%s\",\"minSz\":\"0.01\",\"lotSz\":\"0.01\",\"tickSz\":\"0.1\"}",
-            instId, instType, state, listTime, expTime);
+                + "\"expTime\":\"%s\",\"minSz\":\"%s\",\"lotSz\":\"%s\",\"tickSz\":\"%s\"}",
+            instId, instType, state, listTime, expTime, minSize, lotSize, tickSize);
     return new ObjectMapper().readValue(json, OkexInstrument.class);
   }
 }
