@@ -500,6 +500,9 @@ public class OkexAdapters {
 
     for (OkexInstrument instrument : instruments) {
       Instrument pair = adaptOkexInstrumentId(instrument.getInstrumentId());
+      if (pair == null) {
+        continue;
+      }
       /*
        TODO The Okex swap contracts with USD or USDC as counter currency
        have issue with the volume conversion (from contractSize to volumeInBaseCurrency and reverse)

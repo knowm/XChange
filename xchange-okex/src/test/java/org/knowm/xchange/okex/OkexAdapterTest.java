@@ -703,6 +703,14 @@ class OkexAdapterTest {
         .isEqualTo(InstrumentStatus.HALTED);
   }
 
+  @Test
+  void adaptExchangeMetaDataSkipsUnparseableInstrumentId() throws Exception {
+    OkexInstrument instrument = parseInstrument("BTC-USDT-260327-10000", "OPTION", "live", "", "");
+    assertThat(OkexAdapters.adaptOkexInstrumentId(instrument.getInstrumentId())).isNull();
+    assertThat(OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null).getInstruments())
+        .isEmpty();
+  }
+
   private static InstrumentMetaData adaptSingleInstrument(
       String instId, String instType, String state, String listTime, String expTime)
       throws Exception {
