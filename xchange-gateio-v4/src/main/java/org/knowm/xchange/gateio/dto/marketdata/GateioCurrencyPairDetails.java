@@ -61,7 +61,4 @@ public class GateioCurrencyPairDetails {
 
   @JsonProperty("type")
   String type;
-
-  @JsonProperty("st_tag")
-  Boolean stTag;
 }

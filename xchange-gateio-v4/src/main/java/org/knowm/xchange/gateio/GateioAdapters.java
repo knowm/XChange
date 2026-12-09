@@ -24,7 +24,6 @@ import org.knowm.xchange.dto.marketdata.OrderBook;
 import org.knowm.xchange.dto.marketdata.Ticker;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
 import org.knowm.xchange.dto.meta.InstrumentStatus;
-import org.knowm.xchange.dto.meta.OrderRestriction;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.MarketOrder;
 import org.knowm.xchange.dto.trade.OrderHedgeMode;
@@ -115,11 +114,8 @@ public class GateioAdapters {
         .status(
             mapSpotTradeStatus(
                 gateioCurrencyPairDetails.getTradeStatus(), gateioCurrencyPairDetails.getType()))
-        .statusRaw(gateioCurrencyPairDetails.getTradeStatus())
-        .orderRestriction(mapSpotOrderRestriction(gateioCurrencyPairDetails.getTradeStatus()))
         .listingDate(resolveSpotListingDate(gateioCurrencyPairDetails))
         .delistingDate(nullUnlessEpoch(gateioCurrencyPairDetails.getDelistingTime()))
-        .specialTreatment(Boolean.TRUE.equals(gateioCurrencyPairDetails.getStTag()))
         .build();
   }
 
@@ -141,11 +137,12 @@ public class GateioAdapters {
    *
    * @param raw the raw trade_status string from the exchange, may be null
    * @param type the pair type ({@code normal} or {@code premarket}), may be null
-   * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
+   * @return the mapped status, null when the exchange reports no status, or {@link
+   *     InstrumentStatus#UNKNOWN} for a reported but unmapped value
    */
   static InstrumentStatus mapSpotTradeStatus(String raw, String type) {
     if (raw == null) {
-      return InstrumentStatus.UNKNOWN;
+      return null;
     }
     switch (raw) {
       case "tradable":
@@ -185,27 +182,6 @@ public class GateioAdapters {
     return instant == null || instant.toEpochMilli() <= 0 ? null : instant;
   }
 
-  /**
-   * Maps a raw Gate.io spot pair {@code trade_status} to an {@link OrderRestriction}. Only {@code
-   * buyable} and {@code sellable} restrict order sides.
-   *
-   * @param raw the raw trade_status string from the exchange, may be null
-   * @return the mapped restriction, or null when the status implies no restriction
-   */
-  static OrderRestriction mapSpotOrderRestriction(String raw) {
-    if (raw == null) {
-      return null;
-    }
-    switch (raw) {
-      case "buyable":
-        return OrderRestriction.BUY_ONLY;
-      case "sellable":
-        return OrderRestriction.SELL_ONLY;
-      default:
-        return null;
-    }
-  }
-
   public static InstrumentMetaData instrumentToInstrumentMetaData(
       GateioInstrumentDetails gateioInstrumentDetails) {
     InstrumentStatus status =
@@ -243,12 +219,9 @@ public class GateioAdapters {
         // market_order_max_stock are zero even for ordinary perpetuals, so they are no flag
         .marketOrderEnabled(true)
         .status(status)
-        .statusRaw(gateioInstrumentDetails.getStatus())
-        .orderRestriction(mapFuturesOrderRestriction(status))
         .listingDate(nullUnlessEpoch(gateioInstrumentDetails.getLaunchTime()))
         .delistingDate(
             nullUnlessEpoch(resolveFuturesDelistingDate(gateioInstrumentDetails, status)))
-        .specialTreatment(false)
         .build();
   }
 
@@ -258,11 +231,12 @@ public class GateioAdapters {
    *
    * @param raw the raw status string from the exchange, may be null
    * @param inDelisting whether the exchange flags the contract as in the delisting process
-   * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
+   * @return the mapped status, null when the exchange reports no status, or {@link
+   *     InstrumentStatus#UNKNOWN} for a reported but unmapped value
    */
   static InstrumentStatus mapFuturesStatus(String raw, boolean inDelisting) {
     if (raw == null) {
-      return InstrumentStatus.UNKNOWN;
+      return null;
     }
     switch (raw) {
       case "prelaunch":
@@ -290,17 +264,6 @@ public class GateioAdapters {
   private static Instant resolveSpotListingDate(GateioCurrencyPairDetails details) {
     Instant sells = nullUnlessEpoch(details.getStartOfSells());
     return sells != null ? sells : nullUnlessEpoch(details.getStartOfBuys());
-  }
-
-  /**
-   * Maps the order restriction Gate applies to a contract that is being delisted: the API rejects
-   * anything but a reduce-only or closing order ({@code CONTRACT_IN_DELISTING}).
-   *
-   * @param status the already-mapped instrument status
-   * @return {@link OrderRestriction#REDUCE_ONLY} while delisting, otherwise null
-   */
-  static OrderRestriction mapFuturesOrderRestriction(InstrumentStatus status) {
-    return status == InstrumentStatus.DELISTING ? OrderRestriction.REDUCE_ONLY : null;
   }
 
   /**

@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.Getter;
 import org.apache.commons.lang3.Validate;
@@ -31,16 +32,6 @@ import org.knowm.xchange.service.marketdata.params.Params;
 import org.knowm.xchange.service.trade.params.CandleStickDataParams;
 import org.knowm.xchange.service.trade.params.DefaultCandleStickParam;
 import org.knowm.xchange.service.trade.params.DefaultCandleStickParamWithLimit;
-
-import java.io.IOException;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 public class GateioMarketDataService extends GateioMarketDataServiceRaw
     implements MarketDataService {
@@ -209,10 +200,10 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     try {
       if (exchange.isFuturesEnabled()) {
         List<GateioInstrumentDetails> metadata = getInstrumentDetails();
-        \/\/ the exchange may report one contract name under several statuses, prefer trading, then
-        \/\/ cancel_only, then prelaunch, otherwise keep the first entry; synthetic contracts
-        \/\/ (tokenized stocks, indices, metals, forex, commodities) are outside the crypto scope
-        \/\/ of this module and are excluded
+        // the exchange may report one contract name under several statuses, prefer trading, then
+        // cancel_only, then prelaunch, otherwise keep the first entry; synthetic contracts
+        // (tokenized stocks, indices, metals, forex, commodities) are outside the crypto scope
+        // of this module and are excluded
         Map<FuturesContract, GateioInstrumentDetails> contractsByName =
             metadata.stream()
                 .filter(details -> !isSyntheticContract(details))
@@ -222,13 +213,13 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
                         gateioInstrumentDetails ->
                             new FuturesContract(
                                 new CurrencyPair(
-                                    gateioInstrumentDetails.getName().replace("_", "\/")),
+                                    gateioInstrumentDetails.getName().replace("_", "/")),
                                 "PERP"),
                         gateioInstrumentDetails -> gateioInstrumentDetails,
                         GateioMarketDataService::preferLiveStatus));
 
-        \/\/ for get funding stream need this data; include every contract that reports a funding
-        \/\/ interval, not only the deduped live entries
+        // for get funding stream need this data; include every contract that reports a funding
+        // interval, not only the deduped live entries
         metadata.stream()
             .filter(details -> !isSyntheticContract(details))
             .filter(f -> "direct".equals(f.getType()))
@@ -237,7 +228,7 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
                 entry ->
                     fundingRateInfoMap.put(
                         new FuturesContract(
-                            new CurrencyPair(entry.getName().replace("_", "\/")), "PERP"),
+                            new CurrencyPair(entry.getName().replace("_", "/")), "PERP"),
                         new GateioFundingInfo(
                             entry.getFundingInterval(), entry.getFundingNextApply())));
 
