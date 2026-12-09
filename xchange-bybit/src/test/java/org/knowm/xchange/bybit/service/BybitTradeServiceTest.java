@@ -68,9 +68,8 @@ class BybitTradeServiceTest extends BaseWiremockTest {
     assertThat(order.getInstrument()).isEqualTo(new CurrencyPair("BTC", "USDT"));
     assertThat(order.getStatus()).isEqualTo(OrderStatus.FILLED);
     assertThat(order.getOriginalAmount()).isEqualTo(new BigDecimal("0.00100000"));
-    // Bybit spot buy fee is charged in the base currency,
-    // so cumulativeAmount is cumExecQty (0.00100000) reduced by cumExecFee (0.00001000)
-    assertThat(order.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("0.00099000"));
+    // cumulativeAmount is the filled quantity reported by Bybit, without deducting the fee
+    assertThat(order.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("0.00100000"));
     assertThat(order.getFee()).isEqualByComparingTo(new BigDecimal("0.00001000"));
     assertThat(order.getFeeCurrency()).isEqualTo(new Currency("BTC"));
   }
@@ -83,9 +82,9 @@ class BybitTradeServiceTest extends BaseWiremockTest {
     assertThat(orders.size()).isEqualTo(1);
 
     Order order = (Order) orders.toArray()[0];
-    // cumFeeDetail is authoritative: the BTC entry is deducted even though
-    // the deprecated cumExecFee is "0" and feeCurrency is empty
-    assertThat(order.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("0.00099000"));
+    // cumFeeDetail is authoritative for fee/feeCurrency, but the cumulative amount is
+    // still the gross cumExecQty reported by Bybit
+    assertThat(order.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("0.00100000"));
     assertThat(order.getFee()).isEqualByComparingTo(new BigDecimal("0.00001000"));
     assertThat(order.getFeeCurrency()).isEqualTo(new Currency("BTC"));
   }
@@ -98,8 +97,8 @@ class BybitTradeServiceTest extends BaseWiremockTest {
     assertThat(orders.size()).isEqualTo(1);
 
     Order order = (Order) orders.toArray()[0];
-    // cumFeeDetail has no base-currency entry (the fee is paid in BIT),
-    // so nothing is deducted even though the deprecated cumExecFee/feeCurrency say otherwise
+    // cumFeeDetail has no base-currency entry (the fee is paid in BIT) and takes precedence
+    // over the deprecated cumExecFee/feeCurrency when reporting fee and feeCurrency
     assertThat(order.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("0.00100000"));
     assertThat(order.getFee()).isEqualByComparingTo(new BigDecimal("1.5"));
     assertThat(order.getFeeCurrency()).isEqualTo(new Currency("BIT"));
