@@ -13,6 +13,7 @@ import org.knowm.xchange.binance.dto.trade.TimeInForce;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.trade.UserTrade;
+import org.knowm.xchange.instrument.Instrument;
 
 @Getter
 public class ExecutionReportBinanceUserTransaction extends ProductBinanceWebSocketTransaction {
@@ -101,11 +102,15 @@ public class ExecutionReportBinanceUserTransaction extends ProductBinanceWebSock
   }
 
   public UserTrade toUserTrade(boolean isFuture) {
+    return toUserTrade(BinanceAdapters.adaptSymbol(symbol, isFuture));
+  }
+
+  public UserTrade toUserTrade(Instrument instrument) {
     if (executionType != ExecutionType.TRADE) throw new IllegalStateException("Not a trade");
     return UserTrade.builder()
         .type(BinanceAdapters.convert(side))
         .originalAmount(lastExecutedQuantity)
-        .instrument(BinanceAdapters.adaptSymbol(symbol, isFuture))
+        .instrument(instrument)
         .price(lastExecutedPrice)
         .timestamp(getEventTime())
         .id(Long.toString(tradeId))

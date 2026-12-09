@@ -30,6 +30,7 @@ import io.reactivex.rxjava3.subjects.Subject;
 import java.io.IOException;
 import java.math.BigDecimal;
 import lombok.Setter;
+import org.knowm.xchange.binance.BinanceAdapters;
 import org.knowm.xchange.binance.BinanceExchange;
 import org.knowm.xchange.binance.dto.trade.BinanceNewOrder;
 import org.knowm.xchange.client.ResilienceRegistries;
@@ -148,15 +149,42 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
         .filter(oc -> instrument.equals(oc.getInstrument()));
   }
 
+  /**
+   * Checks whether a raw Binance symbol belongs to the given instrument, without using the global
+   * symbol mapping, so symbols missing from it are still matched. Comparison is case-insensitive.
+   *
+   * <p>Expected symbols: spot and USD-M perpetual {@code BTCUSDT}, USD-M delivery {@code
+   * BTCUSDT_250328}, COIN-M {@code BTCUSD_PERP} or {@code BTCUSD_250328}.
+   */
+  static boolean matchesInstrument(String symbol, Instrument instrument) {
+    if (symbol == null) {
+      return false;
+    }
+    // Only USD-M perpetuals omit the "_<prompt>" suffix; every other futures symbol carries it.
+    boolean withPrompt =
+        instrument instanceof FuturesContract
+            && (BinanceAdapters.isInverse(instrument)
+                || !"PERP".equals(((FuturesContract) instrument).getPrompt()));
+    return BinanceAdapters.toSymbol(instrument, withPrompt).equalsIgnoreCase(symbol);
+  }
+
   @Override
   public Observable<UserTrade> getUserTrades(CurrencyPair currencyPair, Object... args) {
-    return getUserTrades(false).filter(t -> t.getInstrument().equals(currencyPair));
+    return getUserTrades((Instrument) currencyPair, args);
   }
 
   @Override
   public Observable<UserTrade> getUserTrades(Instrument instrument, Object... args) {
-    return getUserTrades(instrument instanceof FuturesContract)
-        .filter(t -> t.getInstrument().equals(instrument));
+    if (exchange.isFuturesEnabled()) {
+      return getRawTradeLite()
+          .filter(trade -> matchesInstrument(trade.getSymbol(), instrument))
+          .map(trade -> trade.toUserTrade(instrument));
+    } else {
+      return getRawExecutionReports()
+          .filter(r -> r.getExecutionType() == ExecutionType.TRADE)
+          .filter(r -> matchesInstrument(r.getSymbol(), instrument))
+          .map(r -> r.toUserTrade(instrument));
+    }
   }
 
   public Observable<UserTrade> getUserTrades(boolean isFuture) {
@@ -177,9 +205,9 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
           .map(
               position ->
                   position.getAccountUpdate().getPositions().stream()
-                      .map(p -> p.toOpenPosition(isFutures))
-                      .filter(f -> f.getInstrument().equals(instrument))
+                      .filter(p -> matchesInstrument(p.getSymbol(), instrument))
                       .findFirst()
+                      .map(p -> p.toOpenPosition(instrument))
                       .orElseGet(
                           () ->
                               // return zero position

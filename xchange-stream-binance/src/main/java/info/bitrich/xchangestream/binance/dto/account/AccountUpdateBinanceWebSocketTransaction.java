@@ -9,6 +9,7 @@ import java.util.List;
 import lombok.Getter;
 import lombok.ToString;
 import org.knowm.xchange.dto.account.OpenPosition;
+import org.knowm.xchange.instrument.Instrument;
 
 @Getter
 @ToString
@@ -105,8 +106,12 @@ public class AccountUpdateBinanceWebSocketTransaction extends BaseBinanceWebSock
     }
 
     public OpenPosition toOpenPosition(boolean isFuture) {
+      return toOpenPosition(adaptSymbol(symbol, isFuture));
+    }
+
+    public OpenPosition toOpenPosition(Instrument instrument) {
       return OpenPosition.builder()
-          .instrument(adaptSymbol(symbol, isFuture))
+          .instrument(instrument)
           .price(entryPrice)
           .size(positionAmount.abs())
           .type(
