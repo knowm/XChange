@@ -160,7 +160,7 @@ class BinanceAdaptersTest {
   }
 
   @Test
-  void adaptExchangeMetaDataCancelOnlyStatus() {
+  void adaptExchangeMetaDataCancelOnlyIsDelisting() {
 
     Symbol symbol = new Symbol();
     symbol.setSymbol("BTCUSDT");
@@ -181,7 +181,7 @@ class BinanceAdaptersTest {
     InstrumentMetaData instrumentMetaData =
         metaData.getInstruments().get(new CurrencyPair("BTC/USDT"));
     assertThat(instrumentMetaData).isNotNull();
-    assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.DELISTING);
     assertThat(instrumentMetaData.getListingDate()).isNull();
     assertThat(instrumentMetaData.getDelistingDate()).isNull();
     assertThat(instrumentMetaData.getExpirationDate()).isNull();
@@ -219,7 +219,8 @@ class BinanceAdaptersTest {
   @Test
   void mapBinanceStatusCoversWholeTable() {
     assertThat(BinanceAdapters.mapBinanceStatus("TRADING")).isEqualTo(InstrumentStatus.TRADING);
-    assertThat(BinanceAdapters.mapBinanceStatus("CANCEL_ONLY")).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(BinanceAdapters.mapBinanceStatus("CANCEL_ONLY"))
+        .isEqualTo(InstrumentStatus.DELISTING);
     assertThat(BinanceAdapters.mapBinanceStatus("HALT")).isEqualTo(InstrumentStatus.HALTED);
     assertThat(BinanceAdapters.mapBinanceStatus("END_OF_DAY")).isEqualTo(InstrumentStatus.HALTED);
     assertThat(BinanceAdapters.mapBinanceStatus("BREAK")).isEqualTo(InstrumentStatus.DELISTED);

@@ -760,7 +760,6 @@ public class BinanceAdapters {
     }
     switch (raw) {
       case "TRADING":
-      case "CANCEL_ONLY":
         return InstrumentStatus.TRADING;
       case "HALT":
       case "END_OF_DAY":
@@ -772,6 +771,7 @@ public class BinanceAdapters {
         return InstrumentStatus.PENDING_LISTING;
       case "SETTLING":
       case "PRE_SETTLE":
+      case "CANCEL_ONLY":
         return InstrumentStatus.DELISTING;
       case "PRE_DELIVERING":
       case "DELIVERING":
