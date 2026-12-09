@@ -58,7 +58,7 @@ class StopOrderTest {
     assertThat(copy.getId()).isEqualTo(id);
     assertThat(copy.getOrderFlags()).hasSize(1);
     assertThat(copy.getOrderFlags()).containsExactly(TestFlags.TEST1);
-    assertThat(copy.hasFlag(TestFlags.TEST1));
+    assertThat(copy.hasFlag(TestFlags.TEST1)).isTrue();
     assertThat(copy.getStatus()).isEqualTo(status);
     assertThat(copy.getFee()).isEqualTo(fee);
     assertThat(copy.getFeeCurrency()).isEqualTo(feeCurrency);
