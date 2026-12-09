@@ -256,8 +256,6 @@ public class BybitAdapters {
         .amountStepSize(instrumentInfo.getLotSizeFilter().getBasePrecision())
         .priceStepSize(instrumentInfo.getPriceFilter().getTickSize())
         .status(mapBybitStatus(instrumentInfo.getStatus(), false))
-        .statusRaw(rawStatus(instrumentInfo.getStatus()))
-        .specialTreatment(false)
         .build();
   }
 
@@ -282,11 +280,9 @@ public class BybitAdapters {
         .amountStepSize(instrumentInfo.getLotSizeFilter().getQtyStep())
         .counterMinimumAmount(instrumentInfo.getLotSizeFilter().getMinNotionalValue())
         .status(mapBybitStatus(instrumentInfo.getStatus(), expiresByContract))
-        .statusRaw(rawStatus(instrumentInfo.getStatus()))
         .listingDate(toInstantOrNull(instrumentInfo.getLaunchTime()))
         .expirationDate(expirationDate)
         .delistingDate(delistingDate)
-        .specialTreatment(false)
         .build();
   }
 
@@ -301,10 +297,8 @@ public class BybitAdapters {
         .priceStepSize(instrumentInfo.getPriceFilter().getTickSize())
         .tradingFee(instrumentInfo.getDeliveryFeeRate())
         .status(mapBybitStatus(instrumentInfo.getStatus(), true))
-        .statusRaw(rawStatus(instrumentInfo.getStatus()))
         .listingDate(toInstantOrNull(instrumentInfo.getLaunchTime()))
         .expirationDate(toInstantOrNull(instrumentInfo.getDeliveryTime()))
-        .specialTreatment(false)
         .build();
   }
 
@@ -313,17 +307,18 @@ public class BybitAdapters {
    * that expired as a futures or option contract maps to {@link InstrumentStatus#EXPIRED}, while a
    * {@code Closed} perpetual (or spot) instrument maps to {@link InstrumentStatus#DELISTED}. The v5
    * API never reports {@code Settling}, so it is intentionally left unmapped and falls through to
-   * {@link InstrumentStatus#UNKNOWN}.
+   * {@link InstrumentStatus#UNKNOWN}, as does any status this library does not recognise.
    *
    * @param status the parsed status, may be null
    * @param expiresByContract true for futures and option contract types, false for perpetual and
    *     spot instruments
-   * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
+   * @return the mapped status, null when no status was reported, or {@link
+   *     InstrumentStatus#UNKNOWN} for a reported but unmapped value
    */
   static InstrumentStatus mapBybitStatus(
       BybitInstrumentInfo.InstrumentStatus status, boolean expiresByContract) {
     if (status == null) {
-      return InstrumentStatus.UNKNOWN;
+      return null;
     }
     switch (status) {
       case PRE_LAUNCH:
@@ -337,36 +332,6 @@ public class BybitAdapters {
         return expiresByContract ? InstrumentStatus.EXPIRED : InstrumentStatus.DELISTED;
       default:
         return InstrumentStatus.UNKNOWN;
-    }
-  }
-
-  /**
-   * Returns the raw status string Bybit reports for a parsed status, so it can be stored
-   * uninterpreted in {@code statusRaw}. The DTO enum keeps only the {@code @JsonProperty} mapping,
-   * the original string is reconstructed here.
-   *
-   * @param status the parsed status, may be null
-   * @return the raw exchange string, or null
-   */
-  private static String rawStatus(BybitInstrumentInfo.InstrumentStatus status) {
-    if (status == null) {
-      return null;
-    }
-    switch (status) {
-      case PRE_LAUNCH:
-        return "PreLaunch";
-      case PENDING_OPEN:
-        return "PendingOpen";
-      case TRADING:
-        return "Trading";
-      case SETTLING:
-        return "Settling";
-      case DELIVERING:
-        return "Delivering";
-      case CLOSED:
-        return "Closed";
-      default:
-        return status.name();
     }
   }
 

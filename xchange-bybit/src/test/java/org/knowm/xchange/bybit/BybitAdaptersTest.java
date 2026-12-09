@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.knowm.xchange.bybit.BybitAdapters.convertBybitSymbolToInstrument;
 import static org.knowm.xchange.bybit.BybitAdapters.guessSymbol;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.bybit.dto.BybitCategory;
 import org.knowm.xchange.bybit.dto.marketdata.instruments.BybitInstrumentInfo;
@@ -85,6 +86,22 @@ class BybitAdaptersTest {
     // v5 never reports Settling; it is intentionally left unmapped.
     assertThat(BybitAdapters.mapBybitStatus(BybitInstrumentInfo.InstrumentStatus.SETTLING, true))
         .isEqualTo(InstrumentStatus.UNKNOWN);
-    assertThat(BybitAdapters.mapBybitStatus(null, false)).isEqualTo(InstrumentStatus.UNKNOWN);
+    assertThat(BybitAdapters.mapBybitStatus(BybitInstrumentInfo.InstrumentStatus.UNKNOWN, false))
+        .isEqualTo(InstrumentStatus.UNKNOWN);
+  }
+
+  @Test
+  void unreportedStatusLeavesTheFieldUnset() {
+    assertThat(BybitAdapters.mapBybitStatus(null, false)).isNull();
+  }
+
+  @Test
+  void unknownRawStatusDeserializesToUnknownInsteadOfFailing() throws Exception {
+    ObjectMapper mapper = new ObjectMapper();
+    assertThat(mapper.readValue("\"Trading\"", BybitInstrumentInfo.InstrumentStatus.class))
+        .isEqualTo(BybitInstrumentInfo.InstrumentStatus.TRADING);
+    assertThat(mapper.readValue("\"SomethingNew\"", BybitInstrumentInfo.InstrumentStatus.class))
+        .isEqualTo(BybitInstrumentInfo.InstrumentStatus.UNKNOWN);
+    assertThat(mapper.readValue("null", BybitInstrumentInfo.InstrumentStatus.class)).isNull();
   }
 }
