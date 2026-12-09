@@ -59,7 +59,7 @@
     "order_size_min": "1",
     "order_size_max": "1000000",
     "taker_fee_rate": "0.00075",
-    "funding_interval": 28800,
+    "funding_interval": null,
     "funding_next_apply": 1610035200,
     "in_delisting": false,
     "status": "delisted",

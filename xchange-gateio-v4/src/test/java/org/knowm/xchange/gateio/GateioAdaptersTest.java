@@ -562,11 +562,35 @@ class GateioAdaptersTest {
   }
 
   @Test
-  void currencyPairToInstrumentMetaData_unknownTradeStatus() {
+  void currencyPairToInstrumentMetaData_absentTradeStatusLeavesFieldUnset() {
     InstrumentMetaData metaData =
         GateioAdapters.currencyPairToInstrumentMetaData(
             GateioCurrencyPairDetails.builder().build());
 
     assertThat(metaData.getStatus()).isNull();
+  }
+
+  @Test
+  void mapSpotTradeStatusReportsUnknownForUnmappedValue() {
+    assertThat(GateioAdapters.mapSpotTradeStatus("mystery", "normal"))
+        .isEqualTo(InstrumentStatus.UNKNOWN);
+  }
+
+  @Test
+  void mapFuturesStatusReportsUnknownForUnmappedValue() {
+    assertThat(GateioAdapters.mapFuturesStatus("mystery", false))
+        .isEqualTo(InstrumentStatus.UNKNOWN);
+  }
+
+  @Test
+  void instrumentToInstrumentMetaDataToleratesMissingAmountFields() {
+    InstrumentMetaData metaData =
+        GateioAdapters.instrumentToInstrumentMetaData(
+            GateioInstrumentDetails.builder().status("delisted").build());
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(metaData.getMinimumAmount()).isNull();
+    assertThat(metaData.getVolumeScale()).isNull();
+    assertThat(metaData.getPriceScale()).isNull();
   }
 }

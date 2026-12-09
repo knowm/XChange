@@ -172,6 +172,20 @@ public class GateioAdapters {
   }
 
   /**
+   * Multiplies two contract size values, keeping the sentinel {@code null} when either side is
+   * absent instead of throwing on a delisted instrument with incomplete detail fields.
+   *
+   * @param amount the amount, may be null
+   * @param multiplier the quanto multiplier, may be null
+   * @return the product, or null when either value is missing
+   */
+  private static BigDecimal multiplyOrNull(BigDecimal amount, BigDecimal multiplier) {
+    return amount == null || multiplier == null
+        ? null
+        : amount.multiply(multiplier).stripTrailingZeros();
+  }
+
+  /**
    * Maps a pair or contract date to null when absent or epoch zero: Gate reports {@code 0} in pair
    * and contract details to mean "no date", which must never surface as a bogus 1970 timestamp.
    *
@@ -188,33 +202,29 @@ public class GateioAdapters {
         mapFuturesStatus(
             gateioInstrumentDetails.getStatus(),
             Boolean.TRUE.equals(gateioInstrumentDetails.getInDelisting()));
+    // Delisted and inverse contracts can miss some of the numeric fields; a missing value must not
+    // abort the whole metadata load.
+    BigDecimal minimumAmount =
+        multiplyOrNull(
+            gateioInstrumentDetails.getOrderSizeMin(),
+            gateioInstrumentDetails.getQuantoMultiplier());
+    BigDecimal maximumAmount =
+        multiplyOrNull(
+            gateioInstrumentDetails.getOrderSizeMax(),
+            gateioInstrumentDetails.getQuantoMultiplier());
     return InstrumentMetaData.builder()
         .contractValue(gateioInstrumentDetails.getQuantoMultiplier())
         .tradingFee(gateioInstrumentDetails.getTakerFeeRate())
-        .minimumAmount(
-            gateioInstrumentDetails
-                .getOrderSizeMin()
-                .multiply(gateioInstrumentDetails.getQuantoMultiplier())
-                .stripTrailingZeros())
-        .maximumAmount(
-            gateioInstrumentDetails
-                .getOrderSizeMax()
-                .multiply(gateioInstrumentDetails.getQuantoMultiplier())
-                .stripTrailingZeros())
+        .minimumAmount(minimumAmount)
+        .maximumAmount(maximumAmount)
         .priceStepSize(gateioInstrumentDetails.getOrderPriceRound())
         // no data, so suggest that equals to order min size
-        .amountStepSize(
-            gateioInstrumentDetails
-                .getOrderSizeMin()
-                .multiply(gateioInstrumentDetails.getQuantoMultiplier())
-                .stripTrailingZeros())
-        .volumeScale(
-            numberOfDecimals(
-                gateioInstrumentDetails
-                    .getOrderSizeMin()
-                    .multiply(gateioInstrumentDetails.getQuantoMultiplier())
-                    .stripTrailingZeros()))
-        .priceScale(numberOfDecimals(gateioInstrumentDetails.getOrderPriceRound()))
+        .amountStepSize(minimumAmount)
+        .volumeScale(minimumAmount == null ? null : numberOfDecimals(minimumAmount))
+        .priceScale(
+            gateioInstrumentDetails.getOrderPriceRound() == null
+                ? null
+                : numberOfDecimals(gateioInstrumentDetails.getOrderPriceRound()))
         // Gate accepts contract market orders (price=0, tif=ioc); market_order_size_max and
         // market_order_max_stock are zero even for ordinary perpetuals, so they are no flag
         .marketOrderEnabled(true)
