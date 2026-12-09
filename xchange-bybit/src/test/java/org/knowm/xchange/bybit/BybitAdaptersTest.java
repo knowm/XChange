@@ -104,4 +104,15 @@ class BybitAdaptersTest {
         .isEqualTo(BybitInstrumentInfo.InstrumentStatus.UNKNOWN);
     assertThat(mapper.readValue("null", BybitInstrumentInfo.InstrumentStatus.class)).isNull();
   }
+
+  @Test
+  void unknownStatusSurvivesSerializationRoundTrip() throws Exception {
+    ObjectMapper mapper = new ObjectMapper();
+    assertThat(mapper.writeValueAsString(BybitInstrumentInfo.InstrumentStatus.UNKNOWN))
+        .isEqualTo("\"UNKNOWN\"");
+    assertThat(mapper.readValue("\"UNKNOWN\"", BybitInstrumentInfo.InstrumentStatus.class))
+        .isEqualTo(BybitInstrumentInfo.InstrumentStatus.UNKNOWN);
+    assertThat(mapper.writeValueAsString(BybitInstrumentInfo.InstrumentStatus.TRADING))
+        .isEqualTo("\"Trading\"");
+  }
 }

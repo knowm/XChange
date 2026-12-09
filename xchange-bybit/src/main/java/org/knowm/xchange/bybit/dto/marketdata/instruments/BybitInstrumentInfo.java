@@ -40,7 +40,9 @@ public abstract class BybitInstrumentInfo {
 
     @JsonValue
     public String getRaw() {
-      return raw;
+      // UNKNOWN has no exchange value; serialize its name so a round trip does not turn it into
+      // null, which would look like "the exchange reported nothing".
+      return raw == null ? name() : raw;
     }
 
     /**
