@@ -154,10 +154,13 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     if ("trading".equals(details.getStatus())) {
       return 0;
     }
-    if ("prelaunch".equals(details.getStatus())) {
+    if ("cancel_only".equals(details.getStatus())) {
       return 1;
     }
-    return 2;
+    if ("prelaunch".equals(details.getStatus())) {
+      return 2;
+    }
+    return 3;
   }
 
   public List<CurrencyPair> getCurrencyPairs() throws IOException {
@@ -177,10 +180,10 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
       if (exchange.isFuturesEnabled()) {
         List<GateioInstrumentDetails> metadata = getInstrumentDetails();
         // the exchange may report one contract name under several statuses, prefer trading, then
-        // prelaunch, otherwise keep the first entry
+        // cancel_only, then prelaunch, otherwise keep the first entry
         Map<FuturesContract, GateioInstrumentDetails> contractsByName =
             metadata.stream()
-                .filter(f -> f.getType().equals("direct"))
+                .filter(f -> "direct".equals(f.getType()))
                 .collect(
                     Collectors.toMap(
                         gateioInstrumentDetails ->
@@ -191,14 +194,18 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
                         gateioInstrumentDetails -> gateioInstrumentDetails,
                         GateioMarketDataService::preferLiveStatus));
 
-        // for get funding stream need this data
-        contractsByName.forEach(
-            (contract, contractDetails) ->
-                fundingRateInfoMap.put(
-                    contract,
-                    new GateioFundingInfo(
-                        contractDetails.getFundingInterval(),
-                        contractDetails.getFundingNextApply())));
+        // for get funding stream need this data; include every contract that reports a funding
+        // interval, not only the deduped live entries
+        metadata.stream()
+            .filter(f -> "direct".equals(f.getType()))
+            .filter(f -> f.getFundingInterval() != null)
+            .forEach(
+                entry ->
+                    fundingRateInfoMap.put(
+                        new FuturesContract(
+                            new CurrencyPair(entry.getName().replace("_", "/")), "PERP"),
+                        new GateioFundingInfo(
+                            entry.getFundingInterval(), entry.getFundingNextApply())));
 
         return contractsByName.entrySet().stream()
             .collect(

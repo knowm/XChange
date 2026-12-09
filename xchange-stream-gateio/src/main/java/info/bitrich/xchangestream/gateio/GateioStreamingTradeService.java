@@ -305,6 +305,7 @@ public class GateioStreamingTradeService implements StreamingTradeService {
   private Single<Integer> toAmendResult(
       Observable<JsonNode> notifications, String rateLimiterName) {
     return notifications
+        .take(1)
         .timeout(
             WS_CONNECTION_TIMEOUT.toMillis(),
             TimeUnit.MILLISECONDS,

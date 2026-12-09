@@ -56,6 +56,29 @@ class GateioV4DigestTest {
   }
 
   @Test
+  void signatureWithPlusInPathKeepsPlus() {
+    GateioV4Digest gateioV4Digest = GateioV4Digest.createInstance("b");
+
+    RestInvocation plus = org.mockito.Mockito.mock(RestInvocation.class);
+    when(plus.getHttpMethod()).thenReturn("GET");
+    when(plus.getPath()).thenReturn("api/v4/spot/currency_pairs/ON+CHAIN_USDT");
+    when(plus.getQueryString()).thenReturn("");
+    when(plus.getRequestBody()).thenReturn(null);
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Timestamp", "1691707273890");
+    when(plus.getHttpHeadersFromParams()).thenReturn(headers);
+
+    RestInvocation encoded = org.mockito.Mockito.mock(RestInvocation.class);
+    when(encoded.getHttpMethod()).thenReturn("GET");
+    when(encoded.getPath()).thenReturn("api/v4/spot/currency_pairs/ON%2BCHAIN_USDT");
+    when(encoded.getQueryString()).thenReturn("");
+    when(encoded.getRequestBody()).thenReturn(null);
+    when(encoded.getHttpHeadersFromParams()).thenReturn(headers);
+
+    assertThat(gateioV4Digest.digestParams(plus)).isEqualTo(gateioV4Digest.digestParams(encoded));
+  }
+
+  @Test
   void signatureWithNullBody() {
     GateioV4Digest gateioV4Digest = GateioV4Digest.createInstance("b");
 

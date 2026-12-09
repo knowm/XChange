@@ -326,8 +326,9 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
   }
 
   /**
-   * Reports a rejected subscribe or unsubscribe request to the subscription it belongs to, instead
-   * of dropping the acknowledgement.
+   * Reports a rejected subscribe request to the subscription it belongs to, instead of dropping the
+   * acknowledgement. Other acks (e.g. unsubscribe) are only logged: an error there must not kill a
+   * live stream that may have just been resubscribed.
    *
    * @param ack the acknowledgement received from Gate.io
    */
@@ -336,16 +337,16 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
     if (error.isMissingNode() || error.isNull()) {
       return;
     }
+    if (!"subscribe".equals(ack.path("event").asText())) {
+      log.warn(
+          "Non-subscribe ack for {} rejected: {} (not reported)",
+          ack.path("channel").asText(),
+          error);
+      return;
+    }
     String uniqueChannelName = getUniqueChannelNameFromAck(ack);
     if (uniqueChannelName == null) {
       log.error("Subscription to {} rejected: {}", ack.path("channel").asText(), error);
-      return;
-    }
-    if (!"subscribe".equals(ack.path("event").asText())) {
-      log.warn(
-          "Subscription ack for {} rejected: {} (not a subscribe ack, not reported)",
-          uniqueChannelName,
-          error);
       return;
     }
     log.error("Subscription to {} rejected: {}", uniqueChannelName, error);

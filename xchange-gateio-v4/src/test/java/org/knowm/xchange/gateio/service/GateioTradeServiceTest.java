@@ -91,6 +91,21 @@ class GateioTradeServiceTest extends GateioExchangeWiremock {
   }
 
   @Test
+  void amend_futures_order_without_id_or_t_reference_is_rejected() {
+    // spot amend is rejected earlier, so use a futures instrument
+    org.knowm.xchange.derivative.FuturesContract futures =
+        new org.knowm.xchange.derivative.FuturesContract("BTC/USDT/PERP");
+    LimitOrder futuresOrder =
+        new LimitOrder.Builder(OrderType.BID, futures)
+            .originalAmount(new BigDecimal("0.001"))
+            .limitPrice(new BigDecimal("65000"))
+            .build();
+
+    assertThatExceptionOfType(IllegalArgumentException.class)
+        .isThrownBy(() -> gateioTradeService.changeOrder(futuresOrder));
+  }
+
+  @Test
   void valid_cancel_order() throws Exception {
     boolean actual =
         gateioTradeService.cancelOrder(

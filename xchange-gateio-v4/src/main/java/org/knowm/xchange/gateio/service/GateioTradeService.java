@@ -208,7 +208,12 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
       String reference = limitOrder.getUserReference();
       if (reference != null && reference.startsWith("t-")) {
         id = reference;
-      } else id = limitOrder.getId();
+      } else if (limitOrder.getId() != null && !limitOrder.getId().isEmpty()) {
+        id = limitOrder.getId();
+      } else {
+        throw new IllegalArgumentException(
+            "Order id or user reference is required to amend an order");
+      }
       GateioFuturesOrderResponse response =
           amendFuturesOrder(id, limitOrder.getInstrument(), request);
       return String.valueOf(response.getId());

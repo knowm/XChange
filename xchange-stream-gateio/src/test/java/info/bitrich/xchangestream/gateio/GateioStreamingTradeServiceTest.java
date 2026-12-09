@@ -722,6 +722,28 @@ class GateioStreamingTradeServiceTest {
   }
 
   @Test
+  void changeOrder_spot_times_out_without_response() throws Exception {
+    PublishSubject<JsonNode> subject = PublishSubject.create();
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.SPOT_ORDER_AMEND_CHANNEL), anyString(), any(LimitOrder.class)))
+        .thenReturn(subject);
+
+    LimitOrder order =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("0.001"),
+            CurrencyPair.BTC_USDT,
+            "1852454420",
+            new Date(),
+            new BigDecimal("65000"));
+    Single<Integer> single = gateioStreamingTradeService.changeOrder(order);
+
+    TestObserver<Integer> testObserver = single.test();
+    testObserver.awaitDone(ws_timeout.toMillis() + 500, TimeUnit.MILLISECONDS);
+    testObserver.assertError(TimeoutException.class);
+  }
+
+  @Test
   void changeOrder_spot_maps_error_label() throws Exception {
     String errorJson =
         """
