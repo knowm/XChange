@@ -25,8 +25,9 @@ public final class GateioV4Digest extends BaseParamsDigest {
   @Override
   public String digestParams(RestInvocation restInvocation) {
     String method = restInvocation.getHttpMethod();
-    // fix for chinese pair, like 币安人生
-    String path = URLDecoder.decode(restInvocation.getPath(), StandardCharsets.UTF_8);
+    // fix for chinese pair, like 币安人生; URLDecoder turns '+' into a space, so keep it first
+    String path =
+        URLDecoder.decode(restInvocation.getPath().replace("+", "%2B"), StandardCharsets.UTF_8);
     String query = StringUtils.defaultString(restInvocation.getQueryString());
     String body = StringUtils.defaultString(restInvocation.getRequestBody());
     MessageDigest md = MessageDigest.getInstance("SHA-512");

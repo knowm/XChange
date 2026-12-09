@@ -270,8 +270,8 @@ public class GateioStreamingTradeService implements StreamingTradeService {
    * <p>The order is addressed by its user reference (the Gate.io {@code text} field), falling back
    * to the exchange order ID; Gate.io resolves a user reference only while the order is open.
    *
-   * <p>Unlike {@link #placeLimitOrder(LimitOrder, Object...)}, the returned single has no response
-   * timeout: it completes when the exchange answers the amendment.
+   * <p>Like {@link #placeLimitOrder(LimitOrder, Object...)}, the returned single fails with a
+   * timeout when the exchange does not answer the amendment in time.
    *
    * @param order the order to amend, carrying the new price and/or the new total amount
    * @param args unused
@@ -305,6 +305,10 @@ public class GateioStreamingTradeService implements StreamingTradeService {
   private Single<Integer> toAmendResult(
       Observable<JsonNode> notifications, String rateLimiterName) {
     return notifications
+        .timeout(
+            WS_CONNECTION_TIMEOUT.toMillis(),
+            TimeUnit.MILLISECONDS,
+            Observable.error(new TimeoutException("Socket timeout")))
         .flatMap(
             node -> {
               TypeReference<GateioUserTradeWsResponse<GateioWsOrderPayload<?>>> typeReference =

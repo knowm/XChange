@@ -88,9 +88,9 @@ class GateioFuturesMarketDataServiceTest extends GateioExchangeWiremock {
     InstrumentMetaData metaData = exchange.getExchangeMetaData().getInstruments().get(ethUsdt);
     GateioFundingInfo fundingInfo = gateioMarketDataService.getFundingRateInfoMap().get(ethUsdt);
 
-    assertThat(metaData.getPriceStepSize()).isEqualByComparingTo(new BigDecimal("0.1"));
-    assertThat(fundingInfo.getFunding_interval()).isEqualTo(FundingRate.FundingRateInterval.H8);
-    assertThat(fundingInfo.getFunding_next_apply()).isEqualTo(Instant.ofEpochSecond(1610035200L));
+    assertThat(metaData.getPriceStepSize()).isEqualByComparingTo(new BigDecimal("0.01"));
+    assertThat(fundingInfo.getFunding_interval()).isEqualTo(FundingRate.FundingRateInterval.H4);
+    assertThat(fundingInfo.getFunding_next_apply()).isEqualTo(Instant.ofEpochSecond(1610006400L));
   }
 
   @Test

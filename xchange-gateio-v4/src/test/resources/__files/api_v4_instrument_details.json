@@ -116,6 +116,6 @@
     "funding_interval": 14400,
     "funding_next_apply": 1610006400,
     "in_delisting": false,
-    "status": "settling"
+    "status": "trading"
   }
 ]

@@ -145,6 +145,21 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     }
   }
 
+  private static GateioInstrumentDetails preferLiveStatus(
+      GateioInstrumentDetails first, GateioInstrumentDetails second) {
+    return statusRank(second) < statusRank(first) ? second : first;
+  }
+
+  private static int statusRank(GateioInstrumentDetails details) {
+    if ("trading".equals(details.getStatus())) {
+      return 0;
+    }
+    if ("prelaunch".equals(details.getStatus())) {
+      return 1;
+    }
+    return 2;
+  }
+
   public List<CurrencyPair> getCurrencyPairs() throws IOException {
     try {
       List<GateioCurrencyPairDetails> metadata = getCurrencyPairDetails();
@@ -161,7 +176,8 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     try {
       if (exchange.isFuturesEnabled()) {
         List<GateioInstrumentDetails> metadata = getInstrumentDetails();
-        // the exchange may report one contract name under several statuses, keep the first entry
+        // the exchange may report one contract name under several statuses, prefer trading, then
+        // prelaunch, otherwise keep the first entry
         Map<FuturesContract, GateioInstrumentDetails> contractsByName =
             metadata.stream()
                 .filter(f -> f.getType().equals("direct"))
@@ -173,7 +189,7 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
                                     gateioInstrumentDetails.getName().replace("_", "/")),
                                 "PERP"),
                         gateioInstrumentDetails -> gateioInstrumentDetails,
-                        (first, second) -> first));
+                        GateioMarketDataService::preferLiveStatus));
 
         // for get funding stream need this data
         contractsByName.forEach(

@@ -341,6 +341,13 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
       log.error("Subscription to {} rejected: {}", ack.path("channel").asText(), error);
       return;
     }
+    if (!"subscribe".equals(ack.path("event").asText())) {
+      log.warn(
+          "Subscription ack for {} rejected: {} (not a subscribe ack, not reported)",
+          uniqueChannelName,
+          error);
+      return;
+    }
     log.error("Subscription to {} rejected: {}", uniqueChannelName, error);
     handleChannelError(uniqueChannelName, new IOException("Subscription rejected: " + error));
   }

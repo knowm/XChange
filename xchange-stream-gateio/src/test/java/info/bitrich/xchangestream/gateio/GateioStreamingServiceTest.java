@@ -122,6 +122,19 @@ class GateioStreamingServiceTest {
   }
 
   @Test
+  void unsubscribe_failure_is_not_reported_as_an_error() throws Exception {
+    RecordingService service = new RecordingService(exchangeSpecification);
+
+    service.messageHandler(
+        "{\"time\":1796250699,\"channel\":\"spot.obu\",\"event\":\"unsubscribe\","
+            + "\"payload\":[\"ob.SOL_USDT.100\"],"
+            + "\"error\":{\"code\":2,\"message\":\"not subscribed\"},"
+            + "\"result\":{\"status\":\"fail\"}}");
+
+    assertThat(service.errors).isEmpty();
+  }
+
+  @Test
   void successful_subscribe_ack_is_not_reported_as_an_error() throws Exception {
     RecordingService service = new RecordingService(exchangeSpecification);
 
