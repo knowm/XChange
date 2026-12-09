@@ -131,6 +131,7 @@ public class BybitStreamingExchange extends BybitExchange implements StreamingEx
       streamingUserDataService = null;
     }
     if (streamingUserTradeService != null) {
+      streamingUserTradeService.pingPongDisconnectIfConnected();
       completableList.add(streamingUserTradeService.disconnect());
       streamingUserTradeService = null;
     }

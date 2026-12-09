@@ -101,6 +101,7 @@ public class BybitUserTradeStreamingService extends JsonNettyStreamingService {
 
   @Override
   public Completable disconnect() {
+    pingPongDisconnectIfConnected();
     compositeDisposable.clear();
     return super.disconnect();
   }
