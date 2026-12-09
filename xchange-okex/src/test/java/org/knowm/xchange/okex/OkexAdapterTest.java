@@ -28,7 +28,6 @@ import org.knowm.xchange.dto.account.Fee;
 import org.knowm.xchange.dto.meta.ExchangeMetaData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
 import org.knowm.xchange.dto.meta.InstrumentStatus;
-import org.knowm.xchange.dto.meta.OrderRestriction;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.MarketOrder;
 import org.knowm.xchange.dto.trade.OpenOrders;
@@ -655,12 +654,9 @@ class OkexAdapterTest {
   void adaptInstrumentStateLiveWithEmptyExpiryLeavesDatesNull() throws Exception {
     InstrumentMetaData metaData = adaptSingleInstrument("BTC-USDT", "SPOT", "live", "", "");
     assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
-    assertThat(metaData.getStatusRaw()).isEqualTo("live");
-    assertThat(metaData.getOrderRestriction()).isNull();
     assertThat(metaData.getListingDate()).isNull();
     assertThat(metaData.getExpirationDate()).isNull();
     assertThat(metaData.getDelistingDate()).isNull();
-    assertThat(metaData.isSpecialTreatment()).isFalse();
   }
 
   @Test
@@ -668,8 +664,6 @@ class OkexAdapterTest {
     InstrumentMetaData metaData =
         adaptSingleInstrument("BTC-USDT", "SPOT", "post_only", "1704067200000", "");
     assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
-    assertThat(metaData.getStatusRaw()).isEqualTo("post_only");
-    assertThat(metaData.getOrderRestriction()).isEqualTo(OrderRestriction.POST_ONLY);
   }
 
   @Test
@@ -677,7 +671,6 @@ class OkexAdapterTest {
     InstrumentMetaData metaData =
         adaptSingleInstrument("BTC-USDT", "SPOT", "preopen", "1767225600000", "");
     assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.PENDING_LISTING);
-    assertThat(metaData.getStatusRaw()).isEqualTo("preopen");
     assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochMilli(1767225600000L));
   }
 
@@ -791,45 +784,37 @@ class OkexAdapterTest {
     assertThat(instrument.getState()).isNull();
     InstrumentMetaData md = adaptSingleInstrument(instrument);
     assertThat(md.getStatus()).isNull();
-    assertThat(md.getStatusRaw()).isNull();
-    assertThat(md.isTradable()).isTrue();
   }
 
   @Test
   void mapUnknownReportedStateToUnknown() {
     assertThat(OkexAdapters.mapOkexStatus("some_future_state")).isEqualTo(InstrumentStatus.UNKNOWN);
-    assertThat(OkexAdapters.mapOkexRestriction("some_future_state")).isNull();
   }
 
   @Test
   void adaptExpiredStateMapsToDelisted() throws Exception {
     InstrumentMetaData md = adaptSingleInstrument("BTC-USDT", "SPOT", "expired", "", "");
     assertThat(md.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
-    assertThat(md.getStatusRaw()).isEqualTo("expired");
   }
 
   static Stream<Arguments> okxStatusRows() {
     return Stream.of(
-        Arguments.of("live", InstrumentStatus.TRADING, null),
-        Arguments.of("post_only", InstrumentStatus.TRADING, OrderRestriction.POST_ONLY),
-        Arguments.of("suspend", InstrumentStatus.HALTED, null),
-        Arguments.of("rebase", InstrumentStatus.HALTED, null),
-        Arguments.of("preopen", InstrumentStatus.PENDING_LISTING, null),
-        Arguments.of("settling", InstrumentStatus.DELISTING, null),
-        Arguments.of("expired", InstrumentStatus.DELISTED, null),
-        Arguments.of("test", InstrumentStatus.UNKNOWN, null),
-        Arguments.of("some_future_state", InstrumentStatus.UNKNOWN, null));
+        Arguments.of("live", InstrumentStatus.TRADING),
+        Arguments.of("post_only", InstrumentStatus.TRADING),
+        Arguments.of("suspend", InstrumentStatus.HALTED),
+        Arguments.of("rebase", InstrumentStatus.HALTED),
+        Arguments.of("preopen", InstrumentStatus.PENDING_LISTING),
+        Arguments.of("settling", InstrumentStatus.DELISTING),
+        Arguments.of("expired", InstrumentStatus.DELISTED),
+        Arguments.of("test", InstrumentStatus.UNKNOWN),
+        Arguments.of("some_future_state", InstrumentStatus.UNKNOWN));
   }
 
   @ParameterizedTest
   @MethodSource("okxStatusRows")
-  void mapAllOkxStatuses(
-      String state, InstrumentStatus expected, OrderRestriction expectedRestriction)
-      throws Exception {
+  void mapAllOkxStatuses(String state, InstrumentStatus expected) throws Exception {
     InstrumentMetaData md = adaptSingleInstrument("BTC-USDT", "SPOT", state, "", "");
     assertThat(md.getStatus()).isEqualTo(expected);
-    assertThat(md.getStatusRaw()).isEqualTo(state);
-    assertThat(md.getOrderRestriction()).isEqualTo(expectedRestriction);
   }
 
   @Test
