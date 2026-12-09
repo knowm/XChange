@@ -805,6 +805,8 @@ class OkexAdapterTest {
         Arguments.of("rebase", InstrumentStatus.HALTED),
         Arguments.of("preopen", InstrumentStatus.PENDING_LISTING),
         Arguments.of("settling", InstrumentStatus.DELISTING),
+        Arguments.of("delivering", InstrumentStatus.DELISTING),
+        Arguments.of("delisting", InstrumentStatus.DELISTING),
         Arguments.of("expired", InstrumentStatus.DELISTED),
         Arguments.of("test", InstrumentStatus.UNKNOWN),
         Arguments.of("some_future_state", InstrumentStatus.UNKNOWN));
@@ -822,6 +824,27 @@ class OkexAdapterTest {
     InstrumentMetaData md = adaptSingleInstrument("BTC-USDT", "SPOT", "live", "", "0");
     assertThat(md.getListingDate()).isNull();
     assertThat(md.getDelistingDate()).isNull();
+  }
+
+  @Test
+  void negativeDateSentinelsLeaveDatesNull() throws Exception {
+    InstrumentMetaData md = adaptSingleInstrument("BTC-USDT", "SPOT", "live", "-1", "-1");
+    assertThat(md.getListingDate()).isNull();
+    assertThat(md.getDelistingDate()).isNull();
+  }
+
+  @Test
+  void malformedNumericFieldsSkipTheInstrumentInsteadOfFailing() throws Exception {
+    String json =
+        "{\"instId\":\"BTC-USDT\",\"instType\":\"SPOT\",\"state\":\"live\","
+            + "\"listTime\":\"\",\"expTime\":\"\","
+            + "\"minSz\":\"\",\"lotSz\":\"\",\"tickSz\":\"\"}";
+    OkexInstrument instrument = parseJsonInstrument(json);
+
+    ExchangeMetaData metaData =
+        OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null);
+
+    assertThat(metaData.getInstruments()).isEmpty();
   }
 
   private static InstrumentMetaData adaptSingleInstrument(OkexInstrument instrument)

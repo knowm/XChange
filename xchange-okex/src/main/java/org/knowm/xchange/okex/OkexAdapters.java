@@ -36,10 +36,13 @@ import org.knowm.xchange.okex.dto.account.OkexAccountPositionRisk.PositionData;
 import org.knowm.xchange.okex.dto.account.OkexTradeFee.FiatList;
 import org.knowm.xchange.okex.dto.marketdata.*;
 import org.knowm.xchange.okex.dto.trade.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Author: Max Gao (gaamox@tutanota.com) Created: 08-06-2021 */
 public class OkexAdapters {
 
+  private static final Logger LOGGER = LoggerFactory.getLogger(OkexAdapters.class);
   private static final String TRADING_WALLET_ID = "trading";
   private static final String FOUNDING_WALLET_ID = "founding";
   private static final String FUTURES_WALLET_ID = "futures";
@@ -522,41 +525,49 @@ public class OkexAdapters {
           && !pair.getCounter().equals(Currency.USDT)) {
         continue;
       }
-      Instant expiryTime = parseOkexMillis(instrument.getExpiryTime());
-      boolean expiresByContract =
-          OkexInstType.FUTURES.name().equals(instrument.getInstrumentType())
-              || OkexInstType.OPTION.name().equals(instrument.getInstrumentType());
-      BigDecimal lotSize = new BigDecimal(instrument.getLotSize());
-      BigDecimal amountStepSize =
-          instrument.getInstrumentType().equals(OkexInstType.SWAP.name())
-              ? convertContractSizeToVolume(
-                  lotSize, pair, new BigDecimal(instrument.getContractValue()))
-              : lotSize;
-      instrumentMetaData.put(
-          pair,
-          InstrumentMetaData.builder()
-              .minimumAmount(
-                  (instrument.getInstrumentType().equals(OkexInstType.SWAP.name()))
-                      ? convertContractSizeToVolume(
-                          new BigDecimal(instrument.getMinSize()),
-                          pair,
-                          new BigDecimal(instrument.getContractValue()))
-                      : new BigDecimal(instrument.getMinSize()))
-              .volumeScale(numberOfDecimals(amountStepSize))
-              .amountStepSize(amountStepSize)
-              .contractValue(
-                  (instrument.getInstrumentType().equals(OkexInstType.SWAP.name()))
-                      ? new BigDecimal(instrument.getContractValue())
-                      : null)
-              .priceScale(numberOfDecimals(new BigDecimal(instrument.getTickSize())))
-              .priceStepSize(new BigDecimal(instrument.getTickSize()).stripTrailingZeros())
-              .tradingFeeCurrency(Objects.requireNonNull(pair).getCounter())
-              .marketOrderEnabled(true)
-              .status(mapOkexStatus(instrument.getState()))
-              .listingDate(parseOkexMillis(instrument.getListTime()))
-              .expirationDate(expiresByContract ? expiryTime : null)
-              .delistingDate(expiresByContract ? null : expiryTime)
-              .build());
+      try {
+        Instant expiryTime = parseOkexMillis(instrument.getExpiryTime());
+        boolean expiresByContract =
+            OkexInstType.FUTURES.name().equals(instrument.getInstrumentType())
+                || OkexInstType.OPTION.name().equals(instrument.getInstrumentType());
+        BigDecimal lotSize = new BigDecimal(instrument.getLotSize());
+        BigDecimal amountStepSize =
+            instrument.getInstrumentType().equals(OkexInstType.SWAP.name())
+                ? convertContractSizeToVolume(
+                    lotSize, pair, new BigDecimal(instrument.getContractValue()))
+                : lotSize;
+        instrumentMetaData.put(
+            pair,
+            InstrumentMetaData.builder()
+                .minimumAmount(
+                    (instrument.getInstrumentType().equals(OkexInstType.SWAP.name()))
+                        ? convertContractSizeToVolume(
+                            new BigDecimal(instrument.getMinSize()),
+                            pair,
+                            new BigDecimal(instrument.getContractValue()))
+                        : new BigDecimal(instrument.getMinSize()))
+                .volumeScale(numberOfDecimals(amountStepSize))
+                .amountStepSize(amountStepSize)
+                .contractValue(
+                    (instrument.getInstrumentType().equals(OkexInstType.SWAP.name()))
+                        ? new BigDecimal(instrument.getContractValue())
+                        : null)
+                .priceScale(numberOfDecimals(new BigDecimal(instrument.getTickSize())))
+                .priceStepSize(new BigDecimal(instrument.getTickSize()).stripTrailingZeros())
+                .tradingFeeCurrency(Objects.requireNonNull(pair).getCounter())
+                .marketOrderEnabled(true)
+                .status(mapOkexStatus(instrument.getState()))
+                .listingDate(parseOkexMillis(instrument.getListTime()))
+                .expirationDate(expiresByContract ? expiryTime : null)
+                .delistingDate(expiresByContract ? null : expiryTime)
+                .build());
+      } catch (RuntimeException e) {
+        // An instrument with incomplete numeric fields must not abort the whole metadata load.
+        LOGGER.warn(
+            "Skipping OKX instrument {} with incomplete metadata: {}",
+            instrument.getInstrumentId(),
+            e.toString());
+      }
     }
 
     if (currs != null) {
@@ -599,6 +610,8 @@ public class OkexAdapters {
       case "preopen":
         return InstrumentStatus.PENDING_LISTING;
       case "settling":
+      case "delivering":
+      case "delisting":
         return InstrumentStatus.DELISTING;
       case "expired":
         // Per spec, OKX "expired" maps to DELISTED; EXPIRED is reserved for the contract
@@ -617,10 +630,11 @@ public class OkexAdapters {
    * @return the parsed instant, or null for sentinel values
    */
   private static Instant parseOkexMillis(String value) {
-    if (value == null || value.isEmpty() || "0".equals(value)) {
+    if (value == null || value.isEmpty()) {
       return null;
     }
-    return Instant.ofEpochMilli(Long.parseLong(value));
+    long millis = Long.parseLong(value);
+    return millis <= 0 ? null : Instant.ofEpochMilli(millis);
   }
 
   public static Wallet adaptOkexBalances(List<OkexWalletBalance> okexWalletBalanceList) {
