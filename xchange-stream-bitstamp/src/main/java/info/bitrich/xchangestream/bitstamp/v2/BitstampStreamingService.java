@@ -89,6 +89,11 @@ public class BitstampStreamingService extends JsonNettyStreamingService {
   }
 
   @Override
+  public String getSubscriptionUniqueId(String channelName, Object... args) {
+    return channelName;
+  }
+
+  @Override
   public String getSubscribeMessage(String channelName, Object... args) throws IOException {
     BitstampWebSocketSubscriptionMessage subscribeMessage =
         generateSubscribeMessage(channelName, "bts:subscribe");
