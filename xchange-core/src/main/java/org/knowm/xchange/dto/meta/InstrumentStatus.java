@@ -2,8 +2,7 @@ package org.knowm.xchange.dto.meta;
 
 /**
  * Exchange-agnostic trading status of an instrument, normalising the many different status values
- * returned by exchange APIs. The exchange's original, uninterpreted value is always kept in {@link
- * InstrumentMetaData#statusRaw}, so no information is lost by this mapping.
+ * returned by exchange APIs.
  *
  * <p>Examples of raw values subsumed by each constant:
  *
@@ -23,7 +22,7 @@ package org.knowm.xchange.dto.meta;
  *       Binance {@code DELISTED}
  *   <li>{@link #EXPIRED} — Bybit {@code Closed} (expired contract) and {@code Delivering}, Kraken
  *       futures {@code isExpired}
- *   <li>{@link #UNKNOWN} — a reported value this library could not map, e.g. Kraken {@code
+ *   <li>{@link #UNKNOWN} — a value this library could not map, e.g. Kraken {@code
  *       work_in_progress}/{@code maintenance}, HTX {@code unknown}/{@code transfer-board}/{@code
  *       fuse}, Bybit {@code Settling}
  * </ul>
@@ -42,10 +41,10 @@ public enum InstrumentStatus {
   /** The instrument (e.g. a futures contract) reached its expiration. */
   EXPIRED,
   /**
-   * The exchange reported a status that this library could not map. An exchange whose API carries
-   * no status at all must leave {@code status} null instead of mapping it here: {@link
-   * InstrumentMetaData#isTradable()} reads exactly that difference, treating an unreported status
-   * as tradable while an unmapped one is not.
+   * The exchange does not tell us the status of this instrument in a form this library understands,
+   * e.g. because it reported a value that could not be mapped. Same meaning as {@link
+   * WalletHealth#UNKNOWN}. An adapter that has no status to set must leave the
+   * {@code InstrumentMetaData.status} field null rather than defaulting to this constant.
    */
   UNKNOWN
 }

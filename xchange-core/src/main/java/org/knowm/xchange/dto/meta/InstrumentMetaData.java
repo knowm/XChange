@@ -1,6 +1,5 @@
 package org.knowm.xchange.dto.meta;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -52,14 +51,8 @@ public class InstrumentMetaData implements Serializable {
 
   private final BigDecimal contractValue;
 
-  /** Normalised trading status of this instrument. Null for exchanges that report no status. */
+  /** Normalised trading status of this instrument. Null when the exchange does not report one. */
   private final InstrumentStatus status;
-
-  /** The exchange's original, uninterpreted status value. */
-  private final String statusRaw;
-
-  /** Order restriction while the instrument is still tradable. */
-  private final OrderRestriction orderRestriction;
 
   /** Date the instrument was listed. */
   private final Instant listingDate;
@@ -69,9 +62,6 @@ public class InstrumentMetaData implements Serializable {
 
   /** Date the instrument (e.g. a futures contract) expires. */
   private final Instant expirationDate;
-
-  /** Whether the exchange applies special treatment to this instrument. */
-  private final boolean specialTreatment;
 
   public InstrumentMetaData(
       @JsonProperty("trading_fee") BigDecimal tradingFee,
@@ -88,12 +78,9 @@ public class InstrumentMetaData implements Serializable {
       @JsonProperty("market_order_enabled") boolean marketOrderEnabled,
       @JsonProperty("contract_value") BigDecimal contractValue,
       @JsonProperty("status") InstrumentStatus status,
-      @JsonProperty("status_raw") String statusRaw,
-      @JsonProperty("order_restriction") OrderRestriction orderRestriction,
       @JsonProperty("listing_date") Instant listingDate,
       @JsonProperty("delisting_date") Instant delistingDate,
-      @JsonProperty("expiration_date") Instant expirationDate,
-      @JsonProperty("special_treatment") boolean specialTreatment) {
+      @JsonProperty("expiration_date") Instant expirationDate) {
     this.tradingFee = tradingFee;
     if (feeTiers != null) {
       Arrays.sort(feeTiers);
@@ -113,35 +100,8 @@ public class InstrumentMetaData implements Serializable {
     this.marketOrderEnabled = marketOrderEnabled;
     this.contractValue = contractValue;
     this.status = status;
-    this.statusRaw = statusRaw;
-    this.orderRestriction = orderRestriction;
     this.listingDate = listingDate;
     this.delistingDate = delistingDate;
     this.expirationDate = expirationDate;
-    this.specialTreatment = specialTreatment;
-  }
-
-  /**
-   * Tells whether new orders can currently be placed on this instrument: its {@code status} must be
-   * {@link InstrumentStatus#TRADING} and it must not be restricted to cancellations only. Every
-   * other {@link OrderRestriction} limits the order types, not the access to the instrument.
-   *
-   * <p>The two ways of not knowing the state are treated differently on purpose. A null {@code
-   * status} — an exchange whose API carries no status at all, which is still most of them — is
-   * treated as tradable, so the helper never turns into a trading ban for exchanges that simply
-   * never report one. {@link InstrumentStatus#UNKNOWN} — the exchange did report a status, but this
-   * library could not map it — is not tradable: vouching for an instrument whose state we failed to
-   * read is the worse way to be wrong.
-   *
-   * <p>The value is derived from {@code status} and {@code orderRestriction}, so it is ignored by
-   * JSON serialization: a read-only {@code tradable} key would make the metadata unreadable by
-   * mappers that fail on unknown properties.
-   *
-   * @return true unless a known status or a cancel-only restriction blocks new orders
-   */
-  @JsonIgnore
-  public boolean isTradable() {
-    return (status == null || status == InstrumentStatus.TRADING)
-        && (orderRestriction == null || orderRestriction != OrderRestriction.CANCEL_ONLY);
   }
 }

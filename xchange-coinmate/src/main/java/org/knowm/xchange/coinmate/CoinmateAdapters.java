@@ -636,12 +636,9 @@ public class CoinmateAdapters {
               true, // marketOrderEnabled - Coinmate supports market orders
               null, // contractValue
               null, // status
-              null, // statusRaw
-              null, // orderRestriction
               null, // listingDate
               null, // delistingDate
-              null, // expirationDate
-              false // specialTreatment
+              null // expirationDate
               );
 
       pairs.put(currencyPair, metadata);
