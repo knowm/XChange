@@ -3,7 +3,6 @@ package org.knowm.xchange.binance;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
@@ -26,7 +25,6 @@ import org.knowm.xchange.dto.marketdata.Trades;
 import org.knowm.xchange.dto.meta.ExchangeMetaData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
 import org.knowm.xchange.dto.meta.InstrumentStatus;
-import org.knowm.xchange.dto.meta.OrderRestriction;
 import org.knowm.xchange.dto.trade.MarketOrder;
 import org.knowm.xchange.instrument.Instrument;
 import org.knowm.xchange.utils.ObjectMapperHelper;
@@ -127,12 +125,10 @@ class BinanceAdaptersTest {
     InstrumentMetaData instrumentMetaData = metaData.getInstruments().get(instrument);
     assertThat(instrumentMetaData).isNotNull();
     assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.DELISTING);
-    assertThat(instrumentMetaData.getStatusRaw()).isEqualTo("SETTLING");
     assertThat(instrumentMetaData.getListingDate()).isEqualTo(Instant.ofEpochMilli(1596744800000L));
     assertThat(instrumentMetaData.getDelistingDate())
         .isEqualTo(Instant.ofEpochMilli(1738306800000L));
     assertThat(instrumentMetaData.getExpirationDate()).isNull();
-    assertThat(instrumentMetaData.isSpecialTreatment()).isFalse();
   }
 
   @Test
@@ -186,12 +182,9 @@ class BinanceAdaptersTest {
         metaData.getInstruments().get(new CurrencyPair("BTC/USDT"));
     assertThat(instrumentMetaData).isNotNull();
     assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
-    assertThat(instrumentMetaData.getOrderRestriction()).isEqualTo(OrderRestriction.CANCEL_ONLY);
-    assertThat(instrumentMetaData.getStatusRaw()).isEqualTo("CANCEL_ONLY");
     assertThat(instrumentMetaData.getListingDate()).isNull();
     assertThat(instrumentMetaData.getDelistingDate()).isNull();
     assertThat(instrumentMetaData.getExpirationDate()).isNull();
-    assertThat(instrumentMetaData.isSpecialTreatment()).isFalse();
   }
 
   @Test
@@ -247,17 +240,7 @@ class BinanceAdaptersTest {
     assertThat(BinanceAdapters.mapBinanceStatus("CLOSE")).isEqualTo(InstrumentStatus.DELISTED);
     assertThat(BinanceAdapters.mapBinanceStatus("SOMETHING_NEW"))
         .isEqualTo(InstrumentStatus.UNKNOWN);
-    assertThat(BinanceAdapters.mapBinanceStatus(null)).isEqualTo(InstrumentStatus.UNKNOWN);
-  }
-
-  @Test
-  void mapBinanceRestrictionCoversWholeTable() {
-    assertThat(BinanceAdapters.mapBinanceRestriction("CANCEL_ONLY"))
-        .isEqualTo(OrderRestriction.CANCEL_ONLY);
-    assertThat(BinanceAdapters.mapBinanceRestriction("TRADING")).isNull();
-    assertThat(BinanceAdapters.mapBinanceRestriction("SETTLING")).isNull();
-    assertThat(BinanceAdapters.mapBinanceRestriction("SOMETHING_NEW")).isNull();
-    assertThat(BinanceAdapters.mapBinanceRestriction(null)).isNull();
+    assertThat(BinanceAdapters.mapBinanceStatus(null)).isNull();
   }
 
   @Test
@@ -291,9 +274,6 @@ class BinanceAdaptersTest {
         metaData.getInstruments().get(new CurrencyPair("NEO/BTC"));
     assertThat(instrumentMetaData).isNotNull();
     assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
-    assertThat(instrumentMetaData.getStatusRaw()).isEqualTo("BREAK");
-    assertThat(instrumentMetaData.getOrderRestriction()).isNull();
-    assertThat(instrumentMetaData.isTradable()).isFalse();
     assertThat(instrumentMetaData.getMinimumAmount()).isEqualByComparingTo("0.01");
     assertThat(instrumentMetaData.getMaximumAmount()).isEqualByComparingTo("100");
     assertThat(instrumentMetaData.getAmountStepSize()).isEqualByComparingTo("0.01");
@@ -405,9 +385,7 @@ class BinanceAdaptersTest {
     InstrumentMetaData instrumentMetaData =
         metaData.getInstruments().get(new CurrencyPair("BTC/USDT"));
     assertThat(instrumentMetaData).isNotNull();
-    assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.UNKNOWN);
-    assertThat(instrumentMetaData.getStatusRaw()).isNull();
-    assertThat(instrumentMetaData.getOrderRestriction()).isNull();
+    assertThat(instrumentMetaData.getStatus()).isNull();
   }
 
   @Test
@@ -474,7 +452,6 @@ class BinanceAdaptersTest {
     InstrumentMetaData instrumentMetaData = metaData.getInstruments().get(instrument);
     assertThat(instrumentMetaData).isNotNull();
     assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
-    assertThat(instrumentMetaData.getStatusRaw()).isEqualTo("CLOSE");
     assertThat(instrumentMetaData.getDelistingDate())
         .isEqualTo(Instant.ofEpochMilli(1738306800000L));
     assertThat(instrumentMetaData.getExpirationDate()).isNull();
@@ -525,7 +502,7 @@ class BinanceAdaptersTest {
     assertThat(metaData.getInstruments())
         .containsOnlyKeys(new FuturesContract(new CurrencyPair("BTC/USDT"), "PERP"));
     assertThat(metaData.getInstruments().values())
-        .allSatisfy(meta -> assertThat(meta.getStatusRaw()).isEqualTo("TRADING"));
+        .allSatisfy(meta -> assertThat(meta.getStatus()).isEqualTo(InstrumentStatus.TRADING));
     assertThat(metaData.getCurrencies()).isEmpty();
   }
 
@@ -550,10 +527,9 @@ class BinanceAdaptersTest {
     Instrument instrument = new FuturesContract(new CurrencyPair("BTC/USD"), "PERP");
     InstrumentMetaData instrumentMetaData = metaData.getInstruments().get(instrument);
     assertThat(instrumentMetaData).isNotNull();
-    assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.UNKNOWN);
-    assertThat(instrumentMetaData.getStatusRaw()).isNull();
-    assertThat(instrumentMetaData.getOrderRestriction()).isNull();
+    assertThat(instrumentMetaData.getStatus()).isNull();
   }
+
   // Binance reports "m": true when the buyer was the maker, i.e. the taker (aggressor) sold. Public
   // trades are reported from the taker's side, so that must be an ASK, and "m": false a BID.
   @Test

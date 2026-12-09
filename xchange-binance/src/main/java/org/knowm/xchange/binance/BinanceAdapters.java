@@ -42,7 +42,6 @@ import org.knowm.xchange.dto.meta.CurrencyMetaData;
 import org.knowm.xchange.dto.meta.ExchangeMetaData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
 import org.knowm.xchange.dto.meta.InstrumentStatus;
-import org.knowm.xchange.dto.meta.OrderRestriction;
 import org.knowm.xchange.dto.meta.WalletHealth;
 import org.knowm.xchange.dto.trade.*;
 import org.knowm.xchange.instrument.Instrument;
@@ -620,12 +619,9 @@ public class BinanceAdapters {
                   .marketOrderEnabled(
                       Arrays.asList(futureSymbol.getOrderTypes()).contains("MARKET"))
                   .status(status)
-                  .statusRaw(futureSymbol.getStatus())
-                  .orderRestriction(mapBinanceRestriction(futureSymbol.getStatus()))
                   .listingDate(listingDate)
                   .delistingDate(delistingDate)
                   .expirationDate(expirationDate)
-                  .specialTreatment(false)
                   .build());
     }
   }
@@ -650,7 +646,7 @@ public class BinanceAdapters {
       }
 
       // Every listed symbol is exposed, whatever its status: consumers decide what they may trade
-      // through InstrumentMetaData.status, statusRaw, orderRestriction and isTradable()
+      // by comparing InstrumentMetaData.status with InstrumentStatus.TRADING
       CurrencyPair currentCurrencyPair =
           new CurrencyPair(symbol.getBaseAsset(), symbol.getQuoteAsset());
       instruments.put(currentCurrencyPair, toSpotInstrumentMetaData(symbol));
@@ -745,9 +741,6 @@ public class BinanceAdapters {
         .amountStepSize(stepSize)
         .marketOrderEnabled(Arrays.asList(symbol.getOrderTypes()).contains("MARKET"))
         .status(mapBinanceStatus(symbol.getStatus()))
-        .statusRaw(symbol.getStatus())
-        .orderRestriction(mapBinanceRestriction(symbol.getStatus()))
-        .specialTreatment(false)
         .build();
   }
 
@@ -758,11 +751,12 @@ public class BinanceAdapters {
    * END_OF_DAY} are the temporary interruptions.
    *
    * @param raw the raw status string from the exchange, may be null
-   * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for unmapped values
+   * @return the mapped status, null when the exchange reports no status, or {@link
+   *     InstrumentStatus#UNKNOWN} for a reported but unmapped value
    */
   static InstrumentStatus mapBinanceStatus(String raw) {
     if (raw == null) {
-      return InstrumentStatus.UNKNOWN;
+      return null;
     }
     switch (raw) {
       case "TRADING":
@@ -789,20 +783,6 @@ public class BinanceAdapters {
       default:
         return InstrumentStatus.UNKNOWN;
     }
-  }
-
-  /**
-   * Maps a raw Binance symbol status to an {@link OrderRestriction}. Binance only restricts
-   * tradable symbols via {@code CANCEL_ONLY}.
-   *
-   * @param raw the raw status string from the exchange, may be null
-   * @return the mapped restriction, or null when the status implies no restriction
-   */
-  static OrderRestriction mapBinanceRestriction(String raw) {
-    if ("CANCEL_ONLY".equals(raw)) {
-      return OrderRestriction.CANCEL_ONLY;
-    }
-    return null;
   }
 
   private static int numberOfDecimals(String value) {
