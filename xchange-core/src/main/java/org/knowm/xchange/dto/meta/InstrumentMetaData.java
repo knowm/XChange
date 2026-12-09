@@ -3,6 +3,7 @@ package org.knowm.xchange.dto.meta;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Arrays;
 import lombok.Builder;
 import lombok.Data;
@@ -50,6 +51,18 @@ public class InstrumentMetaData implements Serializable {
 
   private final BigDecimal contractValue;
 
+  /** Normalised trading status of this instrument. Null when the exchange does not report one. */
+  private final InstrumentStatus status;
+
+  /** Date the instrument was listed. */
+  private final Instant listingDate;
+
+  /** Date the instrument was (or will be) delisted. */
+  private final Instant delistingDate;
+
+  /** Date the instrument (e.g. a futures contract) expires. */
+  private final Instant expirationDate;
+
   public InstrumentMetaData(
       @JsonProperty("trading_fee") BigDecimal tradingFee,
       @JsonProperty("fee_tiers") FeeTier[] feeTiers,
@@ -63,7 +76,11 @@ public class InstrumentMetaData implements Serializable {
       @JsonProperty("price_step_size") BigDecimal priceStepSize,
       @JsonProperty("trading_fee_currency") Currency tradingFeeCurrency,
       @JsonProperty("market_order_enabled") boolean marketOrderEnabled,
-      @JsonProperty("contract_value") BigDecimal contractValue) {
+      @JsonProperty("contract_value") BigDecimal contractValue,
+      @JsonProperty("status") InstrumentStatus status,
+      @JsonProperty("listing_date") Instant listingDate,
+      @JsonProperty("delisting_date") Instant delistingDate,
+      @JsonProperty("expiration_date") Instant expirationDate) {
     this.tradingFee = tradingFee;
     if (feeTiers != null) {
       Arrays.sort(feeTiers);
@@ -82,5 +99,9 @@ public class InstrumentMetaData implements Serializable {
     this.tradingFeeCurrency = tradingFeeCurrency;
     this.marketOrderEnabled = marketOrderEnabled;
     this.contractValue = contractValue;
+    this.status = status;
+    this.listingDate = listingDate;
+    this.delistingDate = delistingDate;
+    this.expirationDate = expirationDate;
   }
 }

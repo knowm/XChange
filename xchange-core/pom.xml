@@ -23,6 +23,12 @@
     <!-- Parent provides default configuration for dependencies -->
     <dependencies>
 
+        <!-- java.time (Instant) support for Jackson in exchange metadata -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+        </dependency>
+
         <!-- Third party dependencies -->
 
         <dependency>

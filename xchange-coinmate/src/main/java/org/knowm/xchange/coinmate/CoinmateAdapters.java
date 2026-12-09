@@ -634,7 +634,11 @@ public class CoinmateAdapters {
               null, // priceStepSize
               null, // tradingFeeCurrency
               true, // marketOrderEnabled - Coinmate supports market orders
-              null // contractValue
+              null, // contractValue
+              null, // status
+              null, // listingDate
+              null, // delistingDate
+              null // expirationDate
               );
 
       pairs.put(currencyPair, metadata);
