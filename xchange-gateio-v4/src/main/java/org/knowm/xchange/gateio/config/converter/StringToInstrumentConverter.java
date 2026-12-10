@@ -10,8 +10,6 @@ public class StringToInstrumentConverter extends StdConverter<String, Instrument
   public Instrument convert(String value) {
     if (value.contains("PERP"))
       return new FuturesContract(new CurrencyPair(value.replace('_', '/')) + "/PERP");
-    else
-      return new CurrencyPair(value.replace('_', '/'));
+    else return new CurrencyPair(value.replace('_', '/'));
   }
 }
-

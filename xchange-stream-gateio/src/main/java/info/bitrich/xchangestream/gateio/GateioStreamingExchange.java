@@ -140,6 +140,10 @@ public class GateioStreamingExchange extends GateioExchange implements Streaming
     return streamingService.subscribeConnectionState();
   }
 
+  public Observable<ConnectionStateModel.State> connectionStateObservableUserTradeChannel() {
+    return userTradeStreamingService.subscribeConnectionState();
+  }
+
   @Override
   public Observable<Object> connectionIdle() {
     return streamingService.subscribeIdle();

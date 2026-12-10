@@ -1,5 +1,13 @@
 package org.knowm.xchange.gateio.service;
 
+import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import lombok.Getter;
 import org.apache.commons.lang3.Validate;
 import org.knowm.xchange.client.ResilienceRegistries;
@@ -24,21 +32,12 @@ import org.knowm.xchange.service.trade.params.CandleStickDataParams;
 import org.knowm.xchange.service.trade.params.DefaultCandleStickParam;
 import org.knowm.xchange.service.trade.params.DefaultCandleStickParamWithLimit;
 
-import java.io.IOException;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
-
 public class GateioMarketDataService extends GateioMarketDataServiceRaw
     implements MarketDataService {
-  @Getter
-  private Map<Instrument, GateioFundingInfo> fundingRateInfoMap = new HashMap<>();
+  @Getter private Map<Instrument, GateioFundingInfo> fundingRateInfoMap = new HashMap<>();
 
-  public GateioMarketDataService(GateioExchange exchange, ResilienceRegistries resilienceRegistries) {
+  public GateioMarketDataService(
+      GateioExchange exchange, ResilienceRegistries resilienceRegistries) {
     super(exchange, resilienceRegistries);
   }
 
@@ -72,7 +71,8 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
         List<GateioFuturesTickerAndFunding> tickers = getGateioFuturesTickers(instrument);
         Validate.validState(tickers.size() == 1);
         return GateioAdapters.toTickerFutures(
-            tickers.get(0), exchange.getExchangeMetaData().getInstruments().get(instrument).getContractValue());
+            tickers.get(0),
+            exchange.getExchangeMetaData().getInstruments().get(instrument).getContractValue());
       } else {
         List<GateioTicker> tickers = getGateioTickers(instrument);
         Validate.validState(tickers.size() == 1);
@@ -88,26 +88,30 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     try {
       if (exchange.isFuturesEnabled()) {
         List<GateioFuturesTickerAndFunding> tickers = getGateioFuturesTickers(null);
-        //filter stocks for now
-        return tickers.stream().filter(d -> exchange.getExchangeMetaData().getInstruments()
-                .get(d.getContract()) != null &&
-                exchange.getExchangeMetaData().getInstruments()
-                    .get(d.getContract())
-                    .getContractValue() != null)
+        // filter stocks for now
+        return tickers.stream()
+            .filter(
+                d ->
+                    exchange.getExchangeMetaData().getInstruments().get(d.getContract()) != null
+                        && exchange
+                                .getExchangeMetaData()
+                                .getInstruments()
+                                .get(d.getContract())
+                                .getContractValue()
+                            != null)
             .map(
                 d ->
                     GateioAdapters.toTickerFutures(
                         d,
-                        exchange.getExchangeMetaData().getInstruments()
+                        exchange
+                            .getExchangeMetaData()
+                            .getInstruments()
                             .get(d.getContract())
                             .getContractValue()))
             .collect(Collectors.toList());
       } else {
         List<GateioTicker> tickers = getGateioTickers(null);
-        return tickers.stream()
-            .map(
-                GateioAdapters::toTickerSpot)
-            .collect(Collectors.toList());
+        return tickers.stream().map(GateioAdapters::toTickerSpot).collect(Collectors.toList());
       }
     } catch (GateioException e) {
       throw GateioErrorAdapter.adapt(e);
@@ -141,12 +145,29 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     }
   }
 
+  private static GateioInstrumentDetails preferLiveStatus(
+      GateioInstrumentDetails first, GateioInstrumentDetails second) {
+    return statusRank(second) < statusRank(first) ? second : first;
+  }
+
+  private static int statusRank(GateioInstrumentDetails details) {
+    if ("trading".equals(details.getStatus())) {
+      return 0;
+    }
+    if ("cancel_only".equals(details.getStatus())) {
+      return 1;
+    }
+    if ("prelaunch".equals(details.getStatus())) {
+      return 2;
+    }
+    return 3;
+  }
+
   public List<CurrencyPair> getCurrencyPairs() throws IOException {
     try {
       List<GateioCurrencyPairDetails> metadata = getCurrencyPairDetails();
 
       return metadata.stream()
-          .filter(details -> "tradable".equals(details.getTradeStatus()))
           .map(details -> new CurrencyPair(details.getAsset(), details.getQuote()))
           .collect(Collectors.toList());
     } catch (GateioException e) {
@@ -158,22 +179,39 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     try {
       if (exchange.isFuturesEnabled()) {
         List<GateioInstrumentDetails> metadata = getInstrumentDetails();
-        //for get funding stream need this data
-        metadata.stream().filter(f -> f.getType().equals("direct") &&
-                (f.getStatus().equals("trading") || f.getStatus().equals("prelaunch")))
-            .forEach(entry -> fundingRateInfoMap.put(new FuturesContract(
-                new CurrencyPair(entry.getName().replace("_", "/")),
-                "PERP"), new GateioFundingInfo(entry.getFundingInterval(), entry.getFundingNextApply())));
+        // the exchange may report one contract name under several statuses, prefer trading, then
+        // cancel_only, then prelaunch, otherwise keep the first entry
+        Map<FuturesContract, GateioInstrumentDetails> contractsByName =
+            metadata.stream()
+                .filter(f -> "direct".equals(f.getType()))
+                .collect(
+                    Collectors.toMap(
+                        gateioInstrumentDetails ->
+                            new FuturesContract(
+                                new CurrencyPair(
+                                    gateioInstrumentDetails.getName().replace("_", "/")),
+                                "PERP"),
+                        gateioInstrumentDetails -> gateioInstrumentDetails,
+                        GateioMarketDataService::preferLiveStatus));
 
-        return metadata.stream().filter(f -> f.getType().equals("direct") &&
-                (f.getStatus().equals("trading") || f.getStatus().equals("prelaunch")))
+        // for get funding stream need this data; include every contract that reports a funding
+        // interval, not only the deduped live entries
+        metadata.stream()
+            .filter(f -> "direct".equals(f.getType()))
+            .filter(f -> f.getFundingInterval() != null)
+            .forEach(
+                entry ->
+                    fundingRateInfoMap.put(
+                        new FuturesContract(
+                            new CurrencyPair(entry.getName().replace("_", "/")), "PERP"),
+                        new GateioFundingInfo(
+                            entry.getFundingInterval(), entry.getFundingNextApply())));
+
+        return contractsByName.entrySet().stream()
             .collect(
                 Collectors.toMap(
-                    gateioInstrumentDetails ->
-                        new FuturesContract(
-                            new CurrencyPair(gateioInstrumentDetails.getName().replace("_", "/")),
-                            "PERP"),
-                    GateioAdapters::instrumentToInstrumentMetaData));
+                    Map.Entry::getKey,
+                    entry -> GateioAdapters.instrumentToInstrumentMetaData(entry.getValue())));
       } else {
         List<GateioCurrencyPairDetails> metadata = getCurrencyPairDetails();
 
@@ -198,10 +236,11 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
   }
 
   /**
-   * K-line chart data returns a maximum of 1000 points per request. When specifying from, to, and interval, ensure the number of points is not excessive
+   * K-line chart data returns a maximum of 1000 points per request. When specifying from, to, and
+   * interval, ensure the number of points is not excessive
    *
    * @param instrument instrument.
-   * @param params     Params for query, including start(e.g. march 2022.) and end date, period etc.,
+   * @param params Params for query, including start(e.g. march 2022.) and end date, period etc.,
    * @return
    * @throws IOException
    */
@@ -213,8 +252,7 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     Integer limit = null;
     String interval = "1h"; // default
     if (params instanceof DefaultCandleStickParamWithLimit) {
-      DefaultCandleStickParamWithLimit p =
-          (DefaultCandleStickParamWithLimit) params;
+      DefaultCandleStickParamWithLimit p = (DefaultCandleStickParamWithLimit) params;
       limit = p.getLimit();
       if (p.getPeriodInSecs() > 0) {
         interval = adaptInterval(p.getPeriodInSecs());
@@ -222,8 +260,7 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     }
     // limit OR (from, to)
     else if (params instanceof DefaultCandleStickParam) {
-      DefaultCandleStickParam p =
-          (DefaultCandleStickParam) params;
+      DefaultCandleStickParam p = (DefaultCandleStickParam) params;
       if (p.getStartDate() != null) {
         from = p.getStartDate().getTime() / 1000;
       }
@@ -236,10 +273,15 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     }
     try {
       if (instrument instanceof FuturesContract) {
-        List<GateioFuturesCandlestick> gateiFuturesCandlesticks = getGateioFuturesCandlesticks(instrument, limit, from, to, interval);
-        return GateioAdapters.toCandleStickDataFutures(gateiFuturesCandlesticks, instrument, exchange.getExchangeMetaData().getInstruments().get(instrument).getContractValue());
+        List<GateioFuturesCandlestick> gateiFuturesCandlesticks =
+            getGateioFuturesCandlesticks(instrument, limit, from, to, interval);
+        return GateioAdapters.toCandleStickDataFutures(
+            gateiFuturesCandlesticks,
+            instrument,
+            exchange.getExchangeMetaData().getInstruments().get(instrument).getContractValue());
       } else {
-        List<GateioSpotCandlestick> gateioSpotCandlesticks = getGateioSpotCandlesticks(instrument, limit, from, to, interval);
+        List<GateioSpotCandlestick> gateioSpotCandlesticks =
+            getGateioSpotCandlesticks(instrument, limit, from, to, interval);
         return GateioAdapters.toCandleStickDataSpot(gateioSpotCandlesticks, instrument);
       }
     } catch (GateioException e) {
@@ -247,9 +289,11 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     }
   }
 
-  public List<GateioFundingRateHistory> getFundingRateHistory(Instrument instrument, Long startTime, Long endTime, Integer limit) throws IOException {
+  public List<GateioFundingRateHistory> getFundingRateHistory(
+      Instrument instrument, Long startTime, Long endTime, Integer limit) throws IOException {
     return getGateioFundingRateHistory(instrument, startTime, endTime, limit);
   }
+
   private String adaptInterval(long periodInSecs) {
     if (periodInSecs == 10) return "10s";
     if (periodInSecs == 60) return "1m";

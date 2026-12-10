@@ -1,12 +1,10 @@
 package org.knowm.xchange.gateio.dto.trade;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.math.BigDecimal;
 import lombok.Builder;
 import lombok.Data;
 import lombok.extern.jackson.Jacksonized;
-
-import java.math.BigDecimal;
-
 
 @Data
 @Builder
@@ -51,5 +49,4 @@ public class GateioFuturesOrderRequest {
 
   @JsonProperty("pos_margin_mode")
   String posMarginMode;
-
 }

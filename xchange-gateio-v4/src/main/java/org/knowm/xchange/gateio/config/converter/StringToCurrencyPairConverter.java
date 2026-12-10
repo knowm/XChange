@@ -4,9 +4,7 @@ import com.fasterxml.jackson.databind.util.StdConverter;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.instrument.Instrument;
 
-/**
- * Converts string to {@code Instrument}
- */
+/** Converts string to {@code Instrument} */
 public class StringToCurrencyPairConverter extends StdConverter<String, Instrument> {
 
   @Override

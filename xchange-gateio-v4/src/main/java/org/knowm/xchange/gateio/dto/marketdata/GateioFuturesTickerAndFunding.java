@@ -2,13 +2,12 @@ package org.knowm.xchange.gateio.dto.marketdata;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import java.math.BigDecimal;
 import lombok.Builder;
 import lombok.Data;
 import lombok.extern.jackson.Jacksonized;
 import org.knowm.xchange.gateio.config.converter.StringToFutureContractConverter;
 import org.knowm.xchange.instrument.Instrument;
-
-import java.math.BigDecimal;
 
 @Data
 @Builder
@@ -84,5 +83,4 @@ public class GateioFuturesTickerAndFunding {
 
   @JsonProperty("quanto_base_rate")
   BigDecimal quantoBaseRate;
-
 }

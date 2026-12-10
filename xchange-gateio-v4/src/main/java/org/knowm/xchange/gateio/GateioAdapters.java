@@ -1,6 +1,17 @@
 package org.knowm.xchange.gateio;
 
+import static org.knowm.xchange.dto.trade.OrderHedgeMode.TWOWAY;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.experimental.UtilityClass;
+import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.dto.Order;
@@ -22,17 +33,6 @@ import org.knowm.xchange.gateio.dto.marketdata.*;
 import org.knowm.xchange.gateio.dto.trade.*;
 import org.knowm.xchange.gateio.service.params.GateioWithdrawFundsParams;
 import org.knowm.xchange.instrument.Instrument;
-
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.Instant;
-import java.util.Date;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import static org.knowm.xchange.dto.trade.OrderHedgeMode.TWOWAY;
 
 @UtilityClass
 public class GateioAdapters {
@@ -103,7 +103,21 @@ public class GateioAdapters {
         .counterMinimumAmount(gateioCurrencyPairDetails.getMinQuoteAmount())
         .volumeScale(gateioCurrencyPairDetails.getAssetScale())
         .priceScale(gateioCurrencyPairDetails.getQuoteScale())
+        .amountStepSize(stepSizeFromScale(gateioCurrencyPairDetails.getAssetScale()))
+        .priceStepSize(stepSizeFromScale(gateioCurrencyPairDetails.getQuoteScale()))
+        .marketOrderEnabled(true)
         .build();
+  }
+
+  /**
+   * Gate.io spot currency pairs report only the decimal precision of amounts and prices, so the
+   * step size is the last allowed decimal: 10^-precision.
+   *
+   * @param scale number of decimal places reported by the exchange, may be missing
+   * @return the step size, or null if the precision is not reported
+   */
+  private static BigDecimal stepSizeFromScale(Integer scale) {
+    return scale == null ? null : BigDecimal.ONE.movePointLeft(scale);
   }
 
   public static InstrumentMetaData instrumentToInstrumentMetaData(
@@ -111,14 +125,32 @@ public class GateioAdapters {
     return InstrumentMetaData.builder()
         .contractValue(gateioInstrumentDetails.getQuantoMultiplier())
         .tradingFee(gateioInstrumentDetails.getTakerFeeRate())
-        .minimumAmount(gateioInstrumentDetails.getOrderSizeMin().multiply(gateioInstrumentDetails.getQuantoMultiplier()).stripTrailingZeros())
-        .maximumAmount(gateioInstrumentDetails.getOrderSizeMax().multiply(gateioInstrumentDetails.getQuantoMultiplier()).stripTrailingZeros())
+        .minimumAmount(
+            gateioInstrumentDetails
+                .getOrderSizeMin()
+                .multiply(gateioInstrumentDetails.getQuantoMultiplier())
+                .stripTrailingZeros())
+        .maximumAmount(
+            gateioInstrumentDetails
+                .getOrderSizeMax()
+                .multiply(gateioInstrumentDetails.getQuantoMultiplier())
+                .stripTrailingZeros())
         .priceStepSize(gateioInstrumentDetails.getOrderPriceRound())
         // no data, so suggest that equals to order min size
-        .amountStepSize(gateioInstrumentDetails.getOrderSizeMin().multiply(gateioInstrumentDetails.getQuantoMultiplier()).stripTrailingZeros())
-        .volumeScale(numberOfDecimals(gateioInstrumentDetails.getOrderSizeMin().multiply(gateioInstrumentDetails.getQuantoMultiplier()).stripTrailingZeros()))
+        .amountStepSize(
+            gateioInstrumentDetails
+                .getOrderSizeMin()
+                .multiply(gateioInstrumentDetails.getQuantoMultiplier())
+                .stripTrailingZeros())
+        .volumeScale(
+            numberOfDecimals(
+                gateioInstrumentDetails
+                    .getOrderSizeMin()
+                    .multiply(gateioInstrumentDetails.getQuantoMultiplier())
+                    .stripTrailingZeros()))
         .priceScale(numberOfDecimals(gateioInstrumentDetails.getOrderPriceRound()))
         .contractValue(gateioInstrumentDetails.getQuantoMultiplier())
+        .marketOrderEnabled(true)
         .build();
   }
 
@@ -145,8 +177,8 @@ public class GateioAdapters {
       case "closed":
         // if more than `PARTIALLY_FILLED_SCALE` left to fill -> set to `PARTIALLY_FILLED`
         if (gateioSpotOrderResponse
-            .getAmountLeftToFill()
-            .compareTo(gateioSpotOrderResponse.getAmount().multiply(PARTIALLY_FILLED_SCALE))
+                .getAmountLeftToFill()
+                .compareTo(gateioSpotOrderResponse.getAmount().multiply(PARTIALLY_FILLED_SCALE))
             > 0) {
           return OrderStatus.PARTIALLY_FILLED;
         } else {
@@ -165,7 +197,8 @@ public class GateioAdapters {
     }
   }
 
-  public static OrderStatus toOrderStatusFutures(GateioFuturesOrderResponse gateioFuturesOrderResponse) {
+  public static OrderStatus toOrderStatusFutures(
+      GateioFuturesOrderResponse gateioFuturesOrderResponse) {
 
     switch (gateioFuturesOrderResponse.getStatus()) {
       case "open":
@@ -185,35 +218,40 @@ public class GateioAdapters {
   }
 
   public static GateioSpotOrderRequest toGateioSpotOrderRequest(MarketOrder marketOrder) {
-    GateioSpotOrderRequest.GateioSpotOrderRequestBuilder builder = GateioSpotOrderRequest.builder()
-        .currencyPair(marketOrder.getInstrument())
-        .side(marketOrder.getType())
-        .clientOrderId(formatUserReference(marketOrder.getUserReference()))
-        .type("market")
-        .timeInForce("ioc")
-        .amount(marketOrder.getOriginalAmount().toPlainString());
+    GateioSpotOrderRequest.GateioSpotOrderRequestBuilder builder =
+        GateioSpotOrderRequest.builder()
+            .currencyPair(marketOrder.getInstrument())
+            .side(marketOrder.getType())
+            .clientOrderId(formatUserReference(marketOrder.getUserReference()))
+            .type("market")
+            .timeInForce("ioc")
+            .amount(marketOrder.getOriginalAmount().toPlainString());
     return builder.build();
   }
 
   public static GateioSpotOrderRequest toGateioSpotOrderRequest(LimitOrder limitOrder) {
-    GateioSpotOrderRequest.GateioSpotOrderRequestBuilder builder = GateioSpotOrderRequest.builder()
-        .currencyPair(limitOrder.getInstrument())
-        .side(limitOrder.getType())
-        .clientOrderId(formatUserReference(limitOrder.getUserReference()))
-        .type("limit")
-        .timeInForce("gtc")
-        .price(limitOrder.getLimitPrice().toPlainString())
-        .amount(limitOrder.getOriginalAmount().toPlainString());
+    GateioSpotOrderRequest.GateioSpotOrderRequestBuilder builder =
+        GateioSpotOrderRequest.builder()
+            .currencyPair(limitOrder.getInstrument())
+            .side(limitOrder.getType())
+            .clientOrderId(formatUserReference(limitOrder.getUserReference()))
+            .type("limit")
+            .timeInForce("gtc")
+            .price(limitOrder.getLimitPrice().toPlainString())
+            .amount(limitOrder.getOriginalAmount().toPlainString());
     return builder.build();
   }
 
-  public static GateioFuturesOrderRequest toGateioFuturesOrder(MarketOrder marketOrder, BigDecimal contractValue) {
+  public static GateioFuturesOrderRequest toGateioFuturesOrder(
+      MarketOrder marketOrder, BigDecimal contractValue) {
     BigDecimal size = convertVolumeToContractSize(marketOrder.getOriginalAmount(), contractValue);
     String userReference = formatUserReference(marketOrder.getUserReference());
     return GateioFuturesOrderRequest.builder()
         .contract(toGateioInstrument(marketOrder.getInstrument()))
         .size(getGateioSize(marketOrder, size))
-        .price(BigDecimal.ZERO.toPlainString())// a price of 0 with tif as ioc represents a market order.
+        .price(
+            BigDecimal.ZERO
+                .toPlainString()) // a price of 0 with tif as ioc represents a market order.
         .text(userReference)
         .timeInForce("ioc")
         .reduceOnly(isReduceOnly(marketOrder))
@@ -222,20 +260,21 @@ public class GateioAdapters {
 
   public static String getGateioSize(Order order, BigDecimal size) {
     return order.getType() == OrderType.BID | order.getType() == OrderType.EXIT_ASK
-        ? size.toPlainString() : size.negate().toPlainString();
+        ? size.toPlainString()
+        : size.negate().toPlainString();
   }
 
   private static String formatUserReference(String userReference) {
     String result;
     if (userReference != null)
-      if (userReference.startsWith("t-"))
-        result = userReference;
+      if (userReference.startsWith("t-")) result = userReference;
       else result = "t-" + userReference;
     else result = "t-" + System.currentTimeMillis();
     return result;
   }
 
-  public static GateioFuturesOrderRequest toGateioFuturesOrder(LimitOrder limitOrder, BigDecimal contractValue) {
+  public static GateioFuturesOrderRequest toGateioFuturesOrder(
+      LimitOrder limitOrder, BigDecimal contractValue) {
     var builder = GateioFuturesOrderRequest.builder();
     if (limitOrder.getOrderFlags() != null) {
       Set<Order.IOrderFlags> flags = limitOrder.getOrderFlags();
@@ -244,7 +283,8 @@ public class GateioAdapters {
           builder.timeInForce(((GateioOrderFlags) flag).timeInForce.name().toLowerCase());
     }
     BigDecimal size = convertVolumeToContractSize(limitOrder.getOriginalAmount(), contractValue);
-    return builder.contract(toGateioInstrument(limitOrder.getInstrument()))
+    return builder
+        .contract(toGateioInstrument(limitOrder.getInstrument()))
         .size(getGateioSize(limitOrder, size))
         .price(limitOrder.getLimitPrice().toPlainString())
         .text(formatUserReference(limitOrder.getUserReference()))
@@ -256,16 +296,22 @@ public class GateioAdapters {
     return order.getType() == OrderType.EXIT_ASK || order.getType() == OrderType.EXIT_BID;
   }
 
-  public static Order toOrder(GateioFuturesOrderResponse gateioFutureOrderResponse, BigDecimal contractValue) {
+  public static Order toOrder(
+      GateioFuturesOrderResponse gateioFutureOrderResponse, BigDecimal contractValue) {
     Order.Builder builder;
     Instrument instrument = gateioFutureOrderResponse.getContract();
-    OrderType orderType = gateioFutureOrderResponse.getSize().signum() > 0 ? OrderType.BID : OrderType.ASK;
-    BigDecimal amount = convertContractSizeToVolume(gateioFutureOrderResponse.getSize().abs(), contractValue);
+    OrderType orderType =
+        gateioFutureOrderResponse.getSize().signum() > 0 ? OrderType.BID : OrderType.ASK;
+    BigDecimal amount =
+        convertContractSizeToVolume(gateioFutureOrderResponse.getSize().abs(), contractValue);
     //  a price of 0 with tif as ioc represents a market order.
-    if (gateioFutureOrderResponse.getPrice().compareTo(BigDecimal.ZERO) == 0 && gateioFutureOrderResponse.getTimeInForce().equals("ioc"))
+    if (gateioFutureOrderResponse.getPrice().compareTo(BigDecimal.ZERO) == 0
+        && gateioFutureOrderResponse.getTimeInForce().equals("ioc"))
       builder = new MarketOrder.Builder(orderType, instrument);
     else
-      builder = new LimitOrder.Builder(orderType, instrument).limitPrice(gateioFutureOrderResponse.getPrice());
+      builder =
+          new LimitOrder.Builder(orderType, instrument)
+              .limitPrice(gateioFutureOrderResponse.getPrice());
     OrderStatus status = toOrderStatusFutures(gateioFutureOrderResponse);
     Date timestamp;
     if (gateioFutureOrderResponse.getFinishTimeMs() != null)
@@ -279,54 +325,77 @@ public class GateioAdapters {
         timestamp = Date.from(gateioFutureOrderResponse.getFinishTime());
       else if (gateioFutureOrderResponse.getUpdatedTime() != null)
         timestamp = Date.from(gateioFutureOrderResponse.getUpdatedTime());
-      else
-        timestamp = Date.from(gateioFutureOrderResponse.getCreateTime());
+      else timestamp = Date.from(gateioFutureOrderResponse.getCreateTime());
     }
     return builder
         .id(String.valueOf(gateioFutureOrderResponse.getId()))
         .userReference(gateioFutureOrderResponse.getText())
         .originalAmount(amount)
-        .cumulativeAmount(amount.subtract(convertContractSizeToVolume(gateioFutureOrderResponse.getLeft(), contractValue).abs()))
+        .cumulativeAmount(
+            amount.subtract(
+                convertContractSizeToVolume(gateioFutureOrderResponse.getLeft(), contractValue)
+                    .abs()))
         .orderStatus(status)
         .timestamp(timestamp)
         .averagePrice(gateioFutureOrderResponse.getFillPrice())
         .fee(gateioFutureOrderResponse.getFee())
+        .feeCurrency(toFuturesFeeCurrency(instrument))
         .build();
   }
 
+  /**
+   * Gate.io does not report {@code fee_currency} for futures orders: the trading fee is always
+   * charged in the settlement currency of the contract, which is the counter currency of the
+   * contract instrument (USDT for {@code BTC/USDT/PERP}, BTC for BTC-margined contracts such as
+   * {@code BTC/BTC/PERP}).
+   *
+   * <p>Note that the settlement currency is only derived correctly when the contract instrument is
+   * declared with the settlement currency as its counter, which is how Gate.io names its contracts
+   * (a BTC-margined contract is {@code BTC_BTC} on the wire).
+   */
+  private static Currency toFuturesFeeCurrency(Instrument instrument) {
+    return instrument == null ? null : instrument.getCounter();
+  }
 
   public static Order toOrder(GateioSpotOrderResponse gateioOrder) {
     Order.Builder builder;
     Instrument instrument = gateioOrder.getCurrencyPair();
     OrderType orderType = gateioOrder.getSide();
 
-    builder = switch (gateioOrder.getType()) {
-      case "market" -> new MarketOrder.Builder(orderType, instrument);
-      case "limit" -> new LimitOrder.Builder(orderType, instrument).limitPrice(gateioOrder.getPrice());
-      default -> throw new IllegalArgumentException("Can't map " + gateioOrder.getType());
-    };
+    builder =
+        switch (gateioOrder.getType()) {
+          case "market" -> new MarketOrder.Builder(orderType, instrument);
+          case "limit" ->
+              new LimitOrder.Builder(orderType, instrument).limitPrice(gateioOrder.getPrice());
+          default -> throw new IllegalArgumentException("Can't map " + gateioOrder.getType());
+        };
 
     // if filled then calculate amounts
     OrderStatus status = toOrderStatus(gateioOrder);
 
+    // `filled_amount` is the gross filled amount in the base currency exactly as reported by
+    // Gate.io. For buy orders Gate.io charges the fee in the base currency of the pair and reports
+    // it separately in `fee`/`fee_currency`, so the fee is intentionally not deducted from
+    // `cumulativeAmount`.
     if (status == OrderStatus.FILLED || status == OrderStatus.PARTIALLY_FILLED) {
       if (orderType == OrderType.BID) {
         builder.cumulativeAmount(gateioOrder.getFilledAmount());
         if ("market".equals(gateioOrder.getType())) {
           // It is better not to pass anything than a calculated value that is incorrect.
           builder.originalAmount(null);
-        } else
-          builder.originalAmount(gateioOrder.getAmount());
+        } else builder.originalAmount(gateioOrder.getAmount());
       } else if (orderType == OrderType.ASK) {
-        builder.cumulativeAmount(gateioOrder.getFilledAmount())
+        builder
+            .cumulativeAmount(gateioOrder.getFilledAmount())
             .originalAmount(gateioOrder.getAmount());
       } else {
         throw new IllegalArgumentException("Can't map " + orderType);
       }
     } else {
-      builder.cumulativeAmount(BigDecimal.ZERO)
-          .originalAmount(gateioOrder.getAmount());
+      builder.cumulativeAmount(BigDecimal.ZERO).originalAmount(gateioOrder.getAmount());
     }
+
+    boolean paidInGateToken = isFeePaidInGateToken(gateioOrder.getFee(), gateioOrder.getGtFee());
 
     return builder
         .id(gateioOrder.getId())
@@ -334,11 +403,28 @@ public class GateioAdapters {
         .timestamp(Date.from(gateioOrder.getCreatedAt()))
         .orderStatus(status)
         .averagePrice(gateioOrder.getAvgDealPrice())
-        .fee(gateioOrder.getFee())
+        .fee(paidInGateToken ? gateioOrder.getGtFee() : gateioOrder.getFee())
+        .feeCurrency(paidInGateToken ? Currency.GT : gateioOrder.getFeeCurrency())
         .build();
   }
 
+  /**
+   * When the account has GateToken fee deduction (GT discount) enabled, Gate.io reports {@code fee}
+   * as zero in the traded currency and places the fee actually charged into {@code gt_fee},
+   * denominated in GateToken. The two fields are mutually exclusive: exactly one of them carries
+   * the charged fee.
+   *
+   * @param fee the {@code fee} field of the exchange response
+   * @param gtFee the {@code gt_fee} field of the exchange response
+   * @return true when the fee was charged in GateToken and {@code gt_fee} should be used
+   */
+  public static boolean isFeePaidInGateToken(BigDecimal fee, BigDecimal gtFee) {
+    return (fee == null || fee.signum() == 0) && gtFee != null && gtFee.signum() != 0;
+  }
+
   public static UserTrade toUserTrade(GateioUserTradeRaw gateioUserTradeRaw) {
+    boolean paidInGateToken =
+        isFeePaidInGateToken(gateioUserTradeRaw.getFee(), gateioUserTradeRaw.getGtFee());
     return GateioUserTrade.builder()
         .type(gateioUserTradeRaw.getSide())
         .originalAmount(gateioUserTradeRaw.getAmount())
@@ -347,8 +433,8 @@ public class GateioAdapters {
         .timestamp(Date.from(gateioUserTradeRaw.getTimeMs()))
         .id(String.valueOf(gateioUserTradeRaw.getId()))
         .orderId(String.valueOf(gateioUserTradeRaw.getOrderId()))
-        .feeAmount(gateioUserTradeRaw.getFee())
-        .feeCurrency(gateioUserTradeRaw.getFeeCurrency())
+        .feeAmount(paidInGateToken ? gateioUserTradeRaw.getGtFee() : gateioUserTradeRaw.getFee())
+        .feeCurrency(paidInGateToken ? Currency.GT : gateioUserTradeRaw.getFeeCurrency())
         .orderUserReference(gateioUserTradeRaw.getRemark())
         .role(gateioUserTradeRaw.getRole())
         .build();
@@ -381,7 +467,8 @@ public class GateioAdapters {
         .build();
   }
 
-  public static Ticker toTickerFutures(GateioFuturesTickerAndFunding gateioTicker, BigDecimal contractValue) {
+  public static Ticker toTickerFutures(
+      GateioFuturesTickerAndFunding gateioTicker, BigDecimal contractValue) {
     return new Ticker.Builder()
         .instrument(gateioTicker.getContract())
         .last(gateioTicker.getLastPrice())
@@ -419,7 +506,9 @@ public class GateioAdapters {
   }
 
   public static CandleStickData toCandleStickDataFutures(
-      List<GateioFuturesCandlestick> gateioFuturesCandlesticks, Instrument instrument, BigDecimal contractValue) {
+      List<GateioFuturesCandlestick> gateioFuturesCandlesticks,
+      Instrument instrument,
+      BigDecimal contractValue) {
     List<CandleStick> candleSticks =
         gateioFuturesCandlesticks.stream()
             .map(
@@ -430,7 +519,9 @@ public class GateioAdapters {
                         .high(gateioFuturesCandlestick.getHigh())
                         .low(gateioFuturesCandlestick.getLow())
                         .close(gateioFuturesCandlestick.getClose())
-                        .volume(convertContractSizeToVolume(gateioFuturesCandlestick.getVolume(), contractValue))
+                        .volume(
+                            convertContractSizeToVolume(
+                                gateioFuturesCandlestick.getVolume(), contractValue))
                         .quotaVolume(gateioFuturesCandlestick.getQuoteVolume())
                         .build())
             .collect(Collectors.toList());
@@ -455,30 +546,29 @@ public class GateioAdapters {
     return -(int) Math.round(Math.log10(d));
   }
 
-  public static BigDecimal convertContractSizeToVolume(
-      BigDecimal size, BigDecimal contractValue) {
+  public static BigDecimal convertContractSizeToVolume(BigDecimal size, BigDecimal contractValue) {
     return size.multiply(contractValue).stripTrailingZeros();
   }
 
-  public static BigDecimal convertVolumeToContractSize(
-      BigDecimal size, BigDecimal contractValue) {
-    return size.divide(contractValue, 20, RoundingMode.HALF_DOWN)
-        .stripTrailingZeros();
+  public static BigDecimal convertVolumeToContractSize(BigDecimal size, BigDecimal contractValue) {
+    return size.divide(contractValue, 20, RoundingMode.HALF_DOWN).stripTrailingZeros();
   }
 
   // only need for fully close position in two way mode, not realized yet
-  public static String getPositionSide(Order.OrderType orderType,OrderHedgeMode hedgeMode) {
-   String positionSide = null;
+  public static String getPositionSide(Order.OrderType orderType, OrderHedgeMode hedgeMode) {
+    String positionSide = null;
     if (hedgeMode.equals(TWOWAY)) {
       switch (orderType) {
-        case EXIT_ASK: {
-          positionSide = "close_short";
-          break;
-        }
-        case EXIT_BID: {
-          positionSide = "close_long";
-          break;
-        }
+        case EXIT_ASK:
+          {
+            positionSide = "close_short";
+            break;
+          }
+        case EXIT_BID:
+          {
+            positionSide = "close_long";
+            break;
+          }
       }
     }
     return positionSide;

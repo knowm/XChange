@@ -2,15 +2,14 @@ package org.knowm.xchange.gateio;
 
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
 import org.knowm.xchange.gateio.dto.GateioException;
 import org.knowm.xchange.gateio.dto.account.*;
 import org.knowm.xchange.gateio.dto.trade.*;
 import si.mazi.rescu.ParamsDigest;
 import si.mazi.rescu.SynchronizedValueFactory;
-
-import java.io.IOException;
-import java.util.List;
-import java.util.Map;
 
 @Path("api/v4")
 @Produces(MediaType.APPLICATION_JSON)
