@@ -66,7 +66,7 @@ public class OkexAdapters {
                   .timestamp(
                       Date.from(
                           Instant.ofEpochMilli(Long.parseLong(okexOrderDetails.getUpdateTime()))))
-                  .feeAmount(new BigDecimal(okexOrderDetails.getFee()))
+                  .feeAmount(new BigDecimal(okexOrderDetails.getFee()).negate())
                   .feeCurrency(adaptFeeCurrency(okexOrderDetails.getFeeCurrency()))
                   .orderUserReference(okexOrderDetails.getClientOrderId())
                   .build());
@@ -91,8 +91,12 @@ public class OkexAdapters {
             order.getAverageFilledPrice().isEmpty()
                 ? BigDecimal.ZERO
                 : new BigDecimal(order.getAverageFilledPrice()))
-        .cumulativeAmount(new BigDecimal(order.getAccumulatedFill()))
-        .fee(new BigDecimal(order.getFee()))
+        .cumulativeAmount(
+            convertContractSizeToVolume(
+                new BigDecimal(order.getAccumulatedFill()),
+                instrument,
+                exchangeMetaData.getInstruments().get(instrument).getContractValue()))
+        .fee(new BigDecimal(order.getFee()).negate())
         .feeCurrency(adaptFeeCurrency(order.getFeeCurrency()))
         .orderStatus(
             "live".equals(order.getState())
@@ -118,16 +122,9 @@ public class OkexAdapters {
     BigDecimal fee = new BigDecimal(okexOrder.getFee()).negate();
     if (isSpot) {
       originalAmount = new BigDecimal(okexOrder.getAmount());
+      // the filled amount stays gross, as the exchange reported it; the fee is reported in
+      // feeCurrency, so a consumer can compute the net amount when feeCurrency is the base
       cumulativeAmount = new BigDecimal(okexOrder.getAccumulatedFill());
-      // the fee of a spot buy order is charged in the base currency, so the amount that
-      // actually reaches the account balance is the filled amount net of the fee
-      if (orderType.equals(OrderType.BID)
-          && ((CurrencyPair) instrument)
-              .getBase()
-              .getCurrencyCode()
-              .equals(okexOrder.getFeeCurrency())) {
-        cumulativeAmount = cumulativeAmount.subtract(fee);
-      }
     } else {
       BigDecimal contractValue =
           exchangeMetaData.getInstruments().get(instrument).getContractValue();
@@ -223,7 +220,13 @@ public class OkexAdapters {
             .clientOrderId(order.getUserReference())
             .orderType(OkexOrderType.market.name())
             .amount(convertVolumeToContractSize(order, exchangeMetaData));
-    if (isSpot) builder.targetCurrency("base_ccy");
+    if (isSpot) {
+      // USDC-quoted pairs are sent to the unified BTC-USD book, so the settlement currency has to
+      // be given explicitly, otherwise the order defaults to USD
+      builder
+          .targetCurrency("base_ccy")
+          .tradeQuoteCcy(order.getInstrument().getCounter().getCurrencyCode());
+    }
     return builder.build();
   }
 
@@ -283,6 +286,7 @@ public class OkexAdapters {
                     : OkexOrderType.limit.name())
         .amount(convertVolumeToContractSize(order, exchangeMetaData))
         .price(order.getLimitPrice().toPlainString())
+        .tradeQuoteCcy(isSpot ? order.getInstrument().getCounter().getCurrencyCode() : null)
         .build();
   }
 

@@ -38,8 +38,8 @@ class OkexWebsocketTradeTest {
   private static final Logger LOG = LoggerFactory.getLogger(OkexWebsocketTradeTest.class);
   StreamingExchange exchange;
   Instrument instrumentFutures = new FuturesContract("XRP/USDT/SWAP");
-  private final boolean logOutput = true;
-  private final boolean isDemoMode = false;
+  private final boolean logOutput = false;
+  private final boolean isDemoMode = true;
 
   @BeforeEach
   void setUp() {

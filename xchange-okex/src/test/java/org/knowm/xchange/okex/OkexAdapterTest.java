@@ -164,7 +164,7 @@ class OkexAdapterTest {
     assertThat(adapted.getLimitPrice()).isEqualByComparingTo(new BigDecimal("50000.5"));
     assertThat(adapted.getAveragePrice()).isEqualByComparingTo(new BigDecimal("49900.25"));
     assertThat(adapted.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("0.5"));
-    assertThat(adapted.getFee()).isEqualByComparingTo(new BigDecimal("-0.001"));
+    assertThat(adapted.getFee()).isEqualByComparingTo(new BigDecimal("0.001"));
     assertThat(adapted.getFeeCurrency()).isEqualTo(new Currency("USDT"));
     assertThat(adapted.getStatus()).isEqualTo(OrderStatus.OPEN);
     assertThat(adapted.getTimestamp()).isEqualTo(new Date(1623321600000L));
@@ -213,6 +213,31 @@ class OkexAdapterTest {
   }
 
   @Test
+  void testAdaptUserTradesReportsFeeAsPositiveCost() throws Exception {
+    String json =
+        "{\n"
+            + "  \"instType\": \"SPOT\",\n"
+            + "  \"instId\": \"BTC-USDT\",\n"
+            + "  \"ordId\": \"2000003\",\n"
+            + "  \"side\": \"buy\",\n"
+            + "  \"sz\": \"1.5\",\n"
+            + "  \"avgPx\": \"50000\",\n"
+            + "  \"fee\": \"-0.0015\",\n"
+            + "  \"feeCcy\": \"BTC\",\n"
+            + "  \"uTime\": \"1623321900000\"\n"
+            + "}";
+
+    OkexOrderDetails details = mapper.readValue(json, OkexOrderDetails.class);
+
+    assertThat(
+            OkexAdapters.adaptUserTrades(List.of(details), exchangeMetaData)
+                .getUserTrades()
+                .get(0)
+                .getFeeAmount())
+        .isEqualByComparingTo(new BigDecimal("0.0015"));
+  }
+
+  @Test
   void testAdaptOrderFromOkexOrderDetailsFuturesContract() throws Exception {
     String jsonSwap =
         "{\n"
@@ -239,7 +264,10 @@ class OkexAdapterTest {
     assertThat(swapOrder.getType()).isEqualTo(OrderType.BID);
     // 100 contracts * 0.01 contractValue = 1.0 volume
     assertThat(swapOrder.getOriginalAmount()).isEqualByComparingTo(new BigDecimal("1"));
-    assertThat(swapOrder.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("20"));
+    // 20 filled contracts * 0.01 contractValue = 0.2 volume
+    assertThat(swapOrder.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("0.2"));
+    // the fee is reported as a positive cost, the same sign the streaming path uses
+    assertThat(swapOrder.getFee()).isEqualByComparingTo(new BigDecimal("0.01"));
     assertThat(swapOrder.getStatus()).isEqualTo(OrderStatus.OPEN);
   }
 
@@ -289,6 +317,7 @@ class OkexAdapterTest {
     OkexOrderRequest request = OkexAdapters.adaptOrder(marketOrder, exchangeMetaData, "1");
 
     assertThat(request.getInstrumentId()).isEqualTo("BTC-USD");
+    assertThat(request.getTradeQuoteCcy()).isEqualTo("USDC");
   }
 
   @Test
@@ -368,6 +397,7 @@ class OkexAdapterTest {
     assertThat(request.getOrderType()).isEqualTo("limit");
     assertThat(request.getAmount()).isEqualTo("3.5");
     assertThat(request.getPrice()).isEqualTo("3200.75");
+    assertThat(request.getTradeQuoteCcy()).isEqualTo("USDT");
     assertThat(request.isReducePosition()).isFalse();
   }
 
@@ -560,13 +590,13 @@ class OkexAdapterTest {
     assertThat(order1.getId()).isEqualTo("2000001");
     assertThat(order1.getUserReference()).isEqualTo("market-cl-1");
     assertThat(order1.getOriginalAmount()).isEqualByComparingTo(new BigDecimal("1.5"));
-    assertThat(order1.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("1.4985"));
+    assertThat(order1.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("1.5"));
     assertThat(order1.getAveragePrice()).isEqualByComparingTo(new BigDecimal("50000"));
     assertThat(order1.getFee()).isEqualByComparingTo(new BigDecimal("0.0015"));
     assertThat(order1.getFeeCurrency()).isEqualTo(new Currency("BTC"));
     assertThat(order1.getStatus()).isEqualTo(OrderStatus.FILLED);
-    // the filled amount is reported net of the fee charged in the base currency
-    assertThat(order1.getRemainingAmount()).isEqualByComparingTo(new BigDecimal("0.0015"));
+    // the filled amount is gross; the fee charged in the base currency is reported separately
+    assertThat(order1.getRemainingAmount()).isEqualByComparingTo(BigDecimal.ZERO);
     assertThat(order1.getTimestamp()).isEqualTo(new Date(1623321900000L));
 
     Order order2 = adapted.get(1);
