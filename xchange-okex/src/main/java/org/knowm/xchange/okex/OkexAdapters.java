@@ -44,6 +44,10 @@ public class OkexAdapters {
   private static final String FUTURES_WALLET_ID = "futures";
   static final Map<Instrument, Long> instrumentToInstrumentIdMap = new HashMap<>();
 
+  /**
+   * Adapts the trade history. Fees are reported as positive costs, so a rebate (which OKX reports
+   * as a positive fee) comes out negative.
+   */
   public static UserTrades adaptUserTrades(
       List<OkexOrderDetails> okexTradeHistory, ExchangeMetaData exchangeMetaData) {
     List<UserTrade> userTradeList = new ArrayList<>();
@@ -75,15 +79,18 @@ public class OkexAdapters {
     return new UserTrades(userTradeList, TradeSortType.SortByTimestamp);
   }
 
+  /**
+   * Adapts a single order. Fees are reported as positive costs, so a rebate (which OKX reports as a
+   * positive fee) comes out negative.
+   */
   public static LimitOrder adaptOrder(OkexOrderDetails order, ExchangeMetaData exchangeMetaData) {
     Instrument instrument = adaptOkexInstrumentId(order.getInstrumentId());
+    BigDecimal contractValue = exchangeMetaData.getInstruments().get(instrument).getContractValue();
     return new LimitOrder.Builder(
             "buy".equals(order.getSide()) ? OrderType.BID : OrderType.ASK, instrument)
         .originalAmount(
             convertContractSizeToVolume(
-                new BigDecimal(order.getAmount()),
-                instrument,
-                exchangeMetaData.getInstruments().get(instrument).getContractValue()))
+                new BigDecimal(order.getAmount()), instrument, contractValue))
         .id(order.getOrderId())
         .timestamp(new Date(Long.parseLong(order.getCreationTime())))
         .limitPrice(new BigDecimal(order.getPrice()))
@@ -93,9 +100,7 @@ public class OkexAdapters {
                 : new BigDecimal(order.getAverageFilledPrice()))
         .cumulativeAmount(
             convertContractSizeToVolume(
-                new BigDecimal(order.getAccumulatedFill()),
-                instrument,
-                exchangeMetaData.getInstruments().get(instrument).getContractValue()))
+                new BigDecimal(order.getAccumulatedFill()), instrument, contractValue))
         .fee(new BigDecimal(order.getFee()).negate())
         .feeCurrency(adaptFeeCurrency(order.getFeeCurrency()))
         .orderStatus(
@@ -198,7 +203,7 @@ public class OkexAdapters {
       LimitOrder order, ExchangeMetaData exchangeMetaData) {
     return OkexAmendOrderRequest.builder()
         .instrumentId(adaptInstrument(order.getInstrument()))
-        .instIdCode(instrumentToInstrumentIdMap.get(order.getInstrument()).toString())
+        .instIdCode(instrumentToInstrumentCode(order.getInstrument()))
         .orderId(order.getId())
         .clientOrderId(order.getUserReference())
         .amendedAmount(convertVolumeToContractSize(order, exchangeMetaData))
@@ -212,7 +217,7 @@ public class OkexAdapters {
     var builder =
         OkexOrderRequest.builder()
             .instrumentId(adaptInstrument(order.getInstrument()))
-            .instIdCode(instrumentToInstrumentIdMap.get(order.getInstrument()).toString())
+            .instIdCode(instrumentToInstrumentCode(order.getInstrument()))
             .tradeMode(adaptTradeMode(order.getInstrument(), accountLevel))
             .side(getSide(order, isSpot))
             .posSide(getPositionSide(order))
@@ -269,25 +274,28 @@ public class OkexAdapters {
   public static OkexOrderRequest adaptOrder(
       LimitOrder order, ExchangeMetaData exchangeMetaData, String accountLevel) {
     boolean isSpot = order.getInstrument() instanceof CurrencyPair;
-    return OkexOrderRequest.builder()
-        .instrumentId(adaptInstrument(order.getInstrument()))
-        .instIdCode(instrumentToInstrumentIdMap.get(order.getInstrument()).toString())
-        .tradeMode(adaptTradeMode(order.getInstrument(), accountLevel))
-        .side(getSide(order, isSpot))
-        .posSide(getPositionSide(order))
-        .clientOrderId(order.getUserReference())
-        .reducePosition(order.hasFlag(OkexOrderFlags.REDUCE_ONLY))
-        .orderType(
-            (order.hasFlag(OkexOrderFlags.POST_ONLY))
-                ? OkexOrderType.post_only.name()
-                : (order.hasFlag(OkexOrderFlags.OPTIMAL_LIMIT_IOC)
-                        && order.getInstrument() instanceof FuturesContract)
-                    ? OkexOrderType.optimal_limit_ioc.name()
-                    : OkexOrderType.limit.name())
-        .amount(convertVolumeToContractSize(order, exchangeMetaData))
-        .price(order.getLimitPrice().toPlainString())
-        .tradeQuoteCcy(isSpot ? order.getInstrument().getCounter().getCurrencyCode() : null)
-        .build();
+    OkexOrderRequest.OkexOrderRequestBuilder builder =
+        OkexOrderRequest.builder()
+            .instrumentId(adaptInstrument(order.getInstrument()))
+            .instIdCode(instrumentToInstrumentCode(order.getInstrument()))
+            .tradeMode(adaptTradeMode(order.getInstrument(), accountLevel))
+            .side(getSide(order, isSpot))
+            .posSide(getPositionSide(order))
+            .clientOrderId(order.getUserReference())
+            .reducePosition(order.hasFlag(OkexOrderFlags.REDUCE_ONLY))
+            .orderType(
+                (order.hasFlag(OkexOrderFlags.POST_ONLY))
+                    ? OkexOrderType.post_only.name()
+                    : (order.hasFlag(OkexOrderFlags.OPTIMAL_LIMIT_IOC)
+                            && order.getInstrument() instanceof FuturesContract)
+                        ? OkexOrderType.optimal_limit_ioc.name()
+                        : OkexOrderType.limit.name())
+            .amount(convertVolumeToContractSize(order, exchangeMetaData))
+            .price(order.getLimitPrice().toPlainString());
+    if (isSpot) {
+      builder.tradeQuoteCcy(order.getInstrument().getCounter().getCurrencyCode());
+    }
+    return builder.build();
   }
 
   private static String getSide(Order order, boolean isSpot) {
@@ -884,8 +892,19 @@ public class OkexAdapters {
     return orderBookUpdates;
   }
 
+  /**
+   * Resolves the numeric OKX instrument code. USDC-quoted pairs are listed under the unified USD
+   * instrument after the USD orderbook revamp, so the code map is keyed by the adapted instId.
+   *
+   * @param instrument the instrument to resolve
+   * @return the instrument code, or null when the exchange did not report one
+   */
   public static String instrumentToInstrumentCode(Instrument instrument) {
-    return instrumentToInstrumentIdMap.get(instrument).toString();
+    Long code = instrumentToInstrumentIdMap.get(instrument);
+    if (code == null) {
+      code = instrumentToInstrumentIdMap.get(adaptOkexInstrumentId(adaptInstrument(instrument)));
+    }
+    return code == null ? null : code.toString();
   }
 
   public static String getPositionSide(Order order) {

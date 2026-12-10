@@ -213,6 +213,15 @@ class OkexAdapterTest {
   }
 
   @Test
+  void testInstrumentCodeFallsBackToTheUnifiedUsdInstrument() {
+    CurrencyPair solUsdc = new CurrencyPair("SOL", "USDC");
+    // the USD revamp lists USDC-quoted pairs under SOL-USD, so the map holds SOL/USD only
+    OkexAdapters.instrumentToInstrumentIdMap.put(new CurrencyPair("SOL", "USD"), 1004L);
+
+    assertThat(OkexAdapters.instrumentToInstrumentCode(solUsdc)).isEqualTo("1004");
+  }
+
+  @Test
   void testAdaptUserTradesReportsFeeAsPositiveCost() throws Exception {
     String json =
         "{\n"
@@ -305,6 +314,7 @@ class OkexAdapterTest {
 
     assertThat(request.getTradeMode()).isEqualTo("cross");
     assertThat(request.getSide()).isEqualTo("sell");
+    assertThat(request.getTradeQuoteCcy()).isEqualTo("USDT");
   }
 
   @Test
@@ -399,6 +409,19 @@ class OkexAdapterTest {
     assertThat(request.getPrice()).isEqualTo("3200.75");
     assertThat(request.getTradeQuoteCcy()).isEqualTo("USDT");
     assertThat(request.isReducePosition()).isFalse();
+  }
+
+  @Test
+  void testAdaptOrderLimitOrderFuturesOmitsTradeQuoteCcy() {
+    LimitOrder limitOrder =
+        new LimitOrder.Builder(OrderType.BID, btcUsdtSwap)
+            .originalAmount(new BigDecimal("1"))
+            .limitPrice(new BigDecimal("50000"))
+            .build();
+
+    OkexOrderRequest request = OkexAdapters.adaptOrder(limitOrder, exchangeMetaData, "1");
+
+    assertThat(request.getTradeQuoteCcy()).isNull();
   }
 
   @Test
