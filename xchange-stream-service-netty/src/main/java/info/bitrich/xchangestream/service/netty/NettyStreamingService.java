@@ -52,6 +52,7 @@ import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import lombok.Getter;
 import org.slf4j.Logger;
@@ -419,23 +420,29 @@ public abstract class NettyStreamingService<T> extends ConnectableService {
 
     return Observable.<T>create(
             e -> {
-              if (webSocketChannel == null || !webSocketChannel.isOpen()) {
+              if (!isSocketOpen()) {
                 e.onError(new NotConnectedException());
+                return;
               }
+
+              AtomicReference<Exception> failure = new AtomicReference<>();
               channels.computeIfAbsent(
                   subscriptionUniqueId,
                   cid -> {
-                    Subscription newSubscription = new Subscription(e, channelName, args);
                     try {
                       sendMessage(getSubscribeMessage(channelName, args));
-                    } catch (
-                        Exception
-                            throwable) { // if getSubscribeMessage throws this, it is because it
-                      // needs to report
-                      e.onError(throwable); // a problem creating the message
+                    } catch (Exception ex) {
+                      failure.set(ex);
+                      return null;
                     }
-                    return newSubscription;
+                    return new Subscription(e, channelName, args);
                   });
+
+              // onError can synchronously retry the same key, so signal it after computeIfAbsent.
+              Exception error = failure.get();
+              if (error != null) {
+                e.onError(error);
+              }
             })
         .doOnDispose(
             () -> {
