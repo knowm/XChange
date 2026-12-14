@@ -151,7 +151,7 @@ public final class Ticker implements Serializable {
   }
 
   public BigDecimal getVolume() {
-    if (volume == null && quoteVolume != null && last != null && !last.equals(BigDecimal.ZERO)) {
+    if (volume == null && quoteVolume != null && last != null && last.signum() != 0) {
       return quoteVolume.divide(last, RoundingMode.HALF_UP);
     }
 
