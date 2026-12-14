@@ -203,7 +203,9 @@ public class LimitOrder extends Order implements Comparable<LimitOrder> {
   public int hashCode() {
 
     int hash = super.hashCode();
-    hash = 59 * hash + (this.limitPrice != null ? this.limitPrice.hashCode() : 0);
+    // equals() compares limitPrice with compareTo, so hash it independently of its scale
+    hash =
+        59 * hash + (this.limitPrice != null ? this.limitPrice.stripTrailingZeros().hashCode() : 0);
     return hash;
   }
 

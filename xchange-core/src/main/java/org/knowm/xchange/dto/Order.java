@@ -294,7 +294,12 @@ public abstract class Order implements Serializable {
 
     int hash = 7;
     hash = 83 * hash + (this.type != null ? this.type.hashCode() : 0);
-    hash = 83 * hash + (this.originalAmount != null ? this.originalAmount.hashCode() : 0);
+    // equals() compares originalAmount with compareTo, so hash it independently of its scale
+    hash =
+        83 * hash
+            + (this.originalAmount != null
+                ? this.originalAmount.stripTrailingZeros().hashCode()
+                : 0);
     hash = 83 * hash + (this.instrument != null ? this.instrument.hashCode() : 0);
     hash = 83 * hash + (this.id != null ? this.id.hashCode() : 0);
     hash = 83 * hash + (this.timestamp != null ? this.timestamp.hashCode() : 0);
