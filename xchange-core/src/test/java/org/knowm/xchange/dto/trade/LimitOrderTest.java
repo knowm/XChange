@@ -3,7 +3,9 @@ package org.knowm.xchange.dto.trade;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.currency.CurrencyPair;
@@ -195,6 +197,31 @@ class LimitOrderTest {
     // Sorted: bid@2, ask@1
     assertThat(bid2.compareTo(ask1)).isEqualTo(-1);
     assertThat(ask1.compareTo(bid2)).isEqualTo(1);
+  }
+
+  @Test
+  void equalOrdersWithDifferentScaleHaveSameHashCode() {
+    Date timestamp = new Date();
+    LimitOrder order =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("0.1"),
+            CurrencyPair.BTC_USD,
+            "id",
+            timestamp,
+            new BigDecimal("100"));
+    LimitOrder sameOrder =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("0.10"),
+            CurrencyPair.BTC_USD,
+            "id",
+            timestamp,
+            new BigDecimal("100.00"));
+
+    assertThat(sameOrder).isEqualTo(order);
+    assertThat(sameOrder.hashCode()).isEqualTo(order.hashCode());
+    assertThat(new HashSet<>(Collections.singletonList(order))).contains(sameOrder);
   }
 
   private enum TestFlags implements IOrderFlags {
