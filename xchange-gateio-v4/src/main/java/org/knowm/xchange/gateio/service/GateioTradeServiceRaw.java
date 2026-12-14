@@ -1,5 +1,12 @@
 package org.knowm.xchange.gateio.service;
 
+import static org.knowm.xchange.gateio.GateioResilience.CANCEL_ORDER;
+import static org.knowm.xchange.gateio.GateioResilience.GET_FUTURES_ORDER;
+import static org.knowm.xchange.gateio.GateioResilience.GET_ORDER;
+import static org.knowm.xchange.gateio.GateioResilience.PLACE_ORDER;
+
+import java.io.IOException;
+import java.util.*;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.Validate;
 import org.knowm.xchange.client.ResilienceRegistries;
@@ -11,11 +18,6 @@ import org.knowm.xchange.gateio.GateioExchange;
 import org.knowm.xchange.gateio.dto.trade.*;
 import org.knowm.xchange.instrument.Instrument;
 import org.knowm.xchange.service.trade.params.*;
-
-import java.io.IOException;
-import java.util.*;
-
-import static org.knowm.xchange.gateio.GateioResilience.PLACE_ORDER;
 
 public class GateioTradeServiceRaw extends GateioBaseService {
 
@@ -112,92 +114,132 @@ public class GateioTradeServiceRaw extends GateioBaseService {
         to);
   }
 
-  public GateioSpotOrderResponse createOrder(GateioSpotOrderRequest gateioOrder) throws IOException {
+  public GateioSpotOrderResponse createOrder(GateioSpotOrderRequest gateioOrder)
+      throws IOException {
     return decorateApiCall(
-        () ->
-            gateioV4Authenticated.createOrder(
-                apiKey, exchange.getNonceFactory(), gateioV4ParamsDigest, gateioOrder))
+            () ->
+                gateioV4Authenticated.createOrder(
+                    apiKey, exchange.getNonceFactory(), gateioV4ParamsDigest, gateioOrder))
         .withRateLimiter(rateLimiter(PLACE_ORDER))
         .call();
   }
 
-  public GateioFuturesOrderResponse createFuturesOrder(GateioFuturesOrderRequest gateioFuturesOrder) throws IOException {
-    Instrument instrument = GateioAdapters.fromGateioInstrument(gateioFuturesOrder.getContract(), true);
-    String settle = (instrument instanceof FuturesContract) ? instrument.getCounter().getCurrencyCode().toLowerCase() : "usdt";
+  public GateioFuturesOrderResponse createFuturesOrder(GateioFuturesOrderRequest gateioFuturesOrder)
+      throws IOException {
+    Instrument instrument =
+        GateioAdapters.fromGateioInstrument(gateioFuturesOrder.getContract(), true);
+    String settle =
+        (instrument instanceof FuturesContract)
+            ? instrument.getCounter().getCurrencyCode().toLowerCase()
+            : "usdt";
     return decorateApiCall(
-        () ->
-            gateioV4Authenticated.createFuturesOrder(
-                apiKey, exchange.getNonceFactory(), gateioV4ParamsDigest, null, settle, gateioFuturesOrder))
+            () ->
+                gateioV4Authenticated.createFuturesOrder(
+                    apiKey,
+                    exchange.getNonceFactory(),
+                    gateioV4ParamsDigest,
+                    null,
+                    settle,
+                    gateioFuturesOrder))
         .withRateLimiter(rateLimiter(PLACE_ORDER))
         .call();
   }
 
-  public GateioSpotOrderResponse getOrder(String orderId, Instrument instrument) throws IOException {
-    return gateioV4Authenticated.getOrder(
-        apiKey,
-        exchange.getNonceFactory(),
-        gateioV4ParamsDigest,
-        orderId,
-        GateioAdapters.toGateioInstrument(instrument));
-  }
-
-  public GateioFuturesOrderResponse getFuturesOrder(String orderId, Instrument instrument) throws IOException {
-    String settle = (instrument instanceof FuturesContract) ? instrument.getCounter().getCurrencyCode().toLowerCase() : "usdt";
-    return gateioV4Authenticated.getFuturesOrder(
-        apiKey,
-        exchange.getNonceFactory(),
-        gateioV4ParamsDigest,
-        null,
-        settle,
-        orderId);
-  }
-
-  public GateioSpotOrderResponse cancelOrderRaw(String orderId, Instrument instrument) throws IOException {
-    return gateioV4Authenticated.cancelOrder(
-        apiKey,
-        exchange.getNonceFactory(),
-        gateioV4ParamsDigest,
-        orderId,
-        GateioAdapters.toGateioInstrument(instrument));
-  }
-
-  public GateioFuturesOrderResponse cancelFuturesOrderRaw(String orderId, Instrument instrument) throws IOException {
-    String settle = (instrument instanceof FuturesContract) ? instrument.getCounter().getCurrencyCode().toLowerCase() : "usdt";
-    return gateioV4Authenticated.cancelFuturesOrder(
-        apiKey,
-        exchange.getNonceFactory(),
-        gateioV4ParamsDigest,
-        null,
-        settle,
-        orderId);
-  }
-
-  public GateioSpotOrderResponse amendSpotOrder(String orderId, Instrument instrument, Map<String, Object> request) throws IOException {
+  public GateioSpotOrderResponse getOrder(String orderId, Instrument instrument)
+      throws IOException {
     return decorateApiCall(
-        () ->
-            gateioV4Authenticated.amendOrder(
-                apiKey,
-                exchange.getNonceFactory(),
-                gateioV4ParamsDigest,
-                orderId,
-                GateioAdapters.toGateioInstrument(instrument),
-                request))
+            () ->
+                gateioV4Authenticated.getOrder(
+                    apiKey,
+                    exchange.getNonceFactory(),
+                    gateioV4ParamsDigest,
+                    orderId,
+                    GateioAdapters.toGateioInstrument(instrument)))
+        .withRateLimiter(rateLimiter(GET_ORDER))
+        .call();
+  }
+
+  public GateioFuturesOrderResponse getFuturesOrder(String orderId, Instrument instrument)
+      throws IOException {
+    String settle =
+        (instrument instanceof FuturesContract)
+            ? instrument.getCounter().getCurrencyCode().toLowerCase()
+            : "usdt";
+    return decorateApiCall(
+            () ->
+                gateioV4Authenticated.getFuturesOrder(
+                    apiKey,
+                    exchange.getNonceFactory(),
+                    gateioV4ParamsDigest,
+                    null,
+                    settle,
+                    orderId))
+        .withRateLimiter(rateLimiter(GET_FUTURES_ORDER))
+        .call();
+  }
+
+  public GateioSpotOrderResponse cancelOrderRaw(String orderId, Instrument instrument)
+      throws IOException {
+    return decorateApiCall(
+            () ->
+                gateioV4Authenticated.cancelOrder(
+                    apiKey,
+                    exchange.getNonceFactory(),
+                    gateioV4ParamsDigest,
+                    orderId,
+                    GateioAdapters.toGateioInstrument(instrument)))
+        .withRateLimiter(rateLimiter(CANCEL_ORDER))
+        .call();
+  }
+
+  public GateioFuturesOrderResponse cancelFuturesOrderRaw(String orderId, Instrument instrument)
+      throws IOException {
+    String settle =
+        (instrument instanceof FuturesContract)
+            ? instrument.getCounter().getCurrencyCode().toLowerCase()
+            : "usdt";
+    return decorateApiCall(
+            () ->
+                gateioV4Authenticated.cancelFuturesOrder(
+                    apiKey,
+                    exchange.getNonceFactory(),
+                    gateioV4ParamsDigest,
+                    null,
+                    settle,
+                    orderId))
+        .withRateLimiter(rateLimiter(CANCEL_ORDER))
+        .call();
+  }
+
+  public GateioSpotOrderResponse amendSpotOrder(
+      String orderId, Instrument instrument, Map<String, Object> request) throws IOException {
+    return decorateApiCall(
+            () ->
+                gateioV4Authenticated.amendOrder(
+                    apiKey,
+                    exchange.getNonceFactory(),
+                    gateioV4ParamsDigest,
+                    orderId,
+                    GateioAdapters.toGateioInstrument(instrument),
+                    request))
         .withRateLimiter(rateLimiter(PLACE_ORDER))
         .call();
   }
 
-  public GateioFuturesOrderResponse amendFuturesOrder(String orderId, Instrument instrument, Map<String, Object> request) throws IOException {
+  public GateioFuturesOrderResponse amendFuturesOrder(
+      String orderId, Instrument instrument, Map<String, Object> request) throws IOException {
     String settle = instrument.getCounter().getCurrencyCode().toLowerCase();
     return decorateApiCall(
-        () ->
-            gateioV4Authenticated.amendFuturesOrder(
-                apiKey,
-                exchange.getNonceFactory(),
-                gateioV4ParamsDigest,
-                null,
-                settle,
-                orderId,
-                request)).withRateLimiter(rateLimiter(PLACE_ORDER))
+            () ->
+                gateioV4Authenticated.amendFuturesOrder(
+                    apiKey,
+                    exchange.getNonceFactory(),
+                    gateioV4ParamsDigest,
+                    null,
+                    settle,
+                    orderId,
+                    request))
+        .withRateLimiter(rateLimiter(PLACE_ORDER))
         .call();
   }
 }

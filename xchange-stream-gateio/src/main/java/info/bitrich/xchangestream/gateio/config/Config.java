@@ -17,11 +17,15 @@ public final class Config {
   public static final String V4_FUTURES_URL = "wss://fx-ws.gateio.ws/v4/ws/usdt";
   public static final String SPOT_ORDERBOOK_CHANNEL = "spot.order_book";
   public static final String SPOT_ORDERBOOKV2_CHANNEL = "spot.obu";
+  // Gate.io accepts only these depths on the spot order book update channel
+  public static final List<Integer> SPOT_ORDERBOOKV2_LEVELS = Arrays.asList(50, 400);
+  public static final int SPOT_ORDERBOOKV2_DEFAULT_LEVEL = 50;
   public static final String SPOT_ORDERBOOK_TICKER_CHANNEL = "spot.book_ticker";
   public static final String SPOT_USER_TRADES_CHANNEL = "spot.usertrades";
   public static final String SPOT_USER_ORDERS_CHANNEL = "spot.orders";
   public static final String SPOT_ORDER_PLACE_CHANNEL = "spot.order_place";
   public static final String SPOT_ORDER_CANCEL_CHANNEL = "spot.order_cancel";
+  public static final String SPOT_ORDER_AMEND_CHANNEL = "spot.order_amend";
   public static final String SPOT_TRADES_CHANNEL = "spot.trades";
   public static final String SPOT_TICKERS_CHANNEL = "spot.tickers";
   public static final String SPOT_BALANCES_CHANNEL = "spot.balances";

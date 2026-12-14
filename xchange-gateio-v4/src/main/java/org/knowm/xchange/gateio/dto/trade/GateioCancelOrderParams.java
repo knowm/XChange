@@ -16,5 +16,4 @@ public class GateioCancelOrderParams
   private final String orderId;
   private final Instrument instrument;
   private final String userReference;
-
 }

@@ -1,5 +1,11 @@
 package org.knowm.xchange.gateio.service;
 
+import static org.knowm.xchange.gateio.GateioResilience.*;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import org.knowm.xchange.client.ResilienceRegistries;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.gateio.GateioErrorAdapter;
@@ -14,16 +20,10 @@ import org.knowm.xchange.service.trade.params.TradeHistoryParamPaging;
 import org.knowm.xchange.service.trade.params.TradeHistoryParams;
 import org.knowm.xchange.service.trade.params.TradeHistoryParamsTimeSpan;
 
-import java.io.IOException;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-
-import static org.knowm.xchange.gateio.GateioResilience.*;
-
 public class GateioAccountServiceRaw extends GateioBaseService {
 
-  public GateioAccountServiceRaw(GateioExchange exchange, ResilienceRegistries resilienceRegistries) {
+  public GateioAccountServiceRaw(
+      GateioExchange exchange, ResilienceRegistries resilienceRegistries) {
     super(exchange, resilienceRegistries);
   }
 
@@ -57,18 +57,19 @@ public class GateioAccountServiceRaw extends GateioBaseService {
 
   public GateioSpotFee getSpotFee(String currencyPair) throws IOException {
     return decorateApiCall(
-        () ->
-            gateioV4Authenticated.getSpotFee(
-                apiKey, exchange.getNonceFactory(), gateioV4ParamsDigest, currencyPair))
+            () ->
+                gateioV4Authenticated.getSpotFee(
+                    apiKey, exchange.getNonceFactory(), gateioV4ParamsDigest, currencyPair))
         .withRateLimiter(rateLimiter(DYNAMIC_TRADING_FEE_RATE_LIMITER))
         .call();
   }
 
-  public Map<String, GateioFuturesFee> getFuturesFee(String settle, String contract) throws IOException {
+  public Map<String, GateioFuturesFee> getFuturesFee(String settle, String contract)
+      throws IOException {
     return decorateApiCall(
-        () ->
-            gateioV4Authenticated.getFuturesFee(
-                apiKey, exchange.getNonceFactory(), gateioV4ParamsDigest, settle, contract))
+            () ->
+                gateioV4Authenticated.getFuturesFee(
+                    apiKey, exchange.getNonceFactory(), gateioV4ParamsDigest, settle, contract))
         .withRateLimiter(rateLimiter(DYNAMIC_TRADING_FEE_RATE_LIMITER))
         .call();
   }
@@ -176,17 +177,20 @@ public class GateioAccountServiceRaw extends GateioBaseService {
         params.getZeroBasedPageNumber());
   }
 
-  public GateioPositionLeverageUpdate setLeverage(String settle, String contract, String leverage, String cross_leverage) throws IOException {
+  public GateioPositionLeverageUpdate setLeverage(
+      String settle, String contract, String leverage, String cross_leverage) throws IOException {
     try {
       return decorateApiCall(
-          () -> gateioV4Authenticated.updatePositionLeverage(
-              apiKey,
-              exchange.getNonceFactory(),
-              gateioV4ParamsDigest,
-              settle,
-              contract,
-              leverage,
-              cross_leverage)).withRateLimiter(rateLimiter(LEVERAGE_RATE_LIMITER))
+              () ->
+                  gateioV4Authenticated.updatePositionLeverage(
+                      apiKey,
+                      exchange.getNonceFactory(),
+                      gateioV4ParamsDigest,
+                      settle,
+                      contract,
+                      leverage,
+                      cross_leverage))
+          .withRateLimiter(rateLimiter(LEVERAGE_RATE_LIMITER))
           .call();
     } catch (GateioException e) {
       throw GateioErrorAdapter.adapt(e);
@@ -195,14 +199,17 @@ public class GateioAccountServiceRaw extends GateioBaseService {
 
   public boolean setDualModeRaw(String settle, boolean dualMode) throws IOException {
     try {
-      var result = decorateApiCall(
-          () -> gateioV4Authenticated.setDualMode(
-              apiKey,
-              exchange.getNonceFactory(),
-              gateioV4ParamsDigest,
-              settle.toLowerCase(),
-              dualMode)).withRateLimiter(rateLimiter(POSITION_MODE_RATE_LIMITER))
-          .call();
+      var result =
+          decorateApiCall(
+                  () ->
+                      gateioV4Authenticated.setDualMode(
+                          apiKey,
+                          exchange.getNonceFactory(),
+                          gateioV4ParamsDigest,
+                          settle.toLowerCase(),
+                          dualMode))
+              .withRateLimiter(rateLimiter(POSITION_MODE_RATE_LIMITER))
+              .call();
       boolean isDualModeSet = result.getPositionMode().equals("dual");
       if (dualMode) {
         return isDualModeSet;
@@ -214,5 +221,4 @@ public class GateioAccountServiceRaw extends GateioBaseService {
       throw GateioErrorAdapter.adapt(e);
     }
   }
-
 }

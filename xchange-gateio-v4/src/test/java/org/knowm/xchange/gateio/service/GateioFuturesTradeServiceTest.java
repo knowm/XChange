@@ -1,5 +1,10 @@
 package org.knowm.xchange.gateio.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.ExchangeSpecification;
@@ -15,12 +20,6 @@ import org.knowm.xchange.gateio.dto.GateioExchangeType;
 import org.knowm.xchange.instrument.Instrument;
 import org.knowm.xchange.service.trade.params.DefaultCancelOrderByInstrumentAndIdParams;
 
-import java.math.BigDecimal;
-import java.util.HashMap;
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
 class GateioFuturesTradeServiceTest extends GateioExchangeWiremock {
 
   static GateioTradeService gateioTradeService;
@@ -29,7 +28,8 @@ class GateioFuturesTradeServiceTest extends GateioExchangeWiremock {
   @BeforeAll
   static void setup() {
     ExchangeSpecification exSpec = exchange.getExchangeSpecification();
-    exSpec.setExchangeSpecificParametersItem(GateioExchange.EXCHANGE_TYPE, GateioExchangeType.FUTURES);
+    exSpec.setExchangeSpecificParametersItem(
+        GateioExchange.EXCHANGE_TYPE, GateioExchangeType.FUTURES);
 
     // Use a custom exchange class to allow setting metadata
     TestGateioExchange testExchange = new TestGateioExchange();
@@ -39,32 +39,32 @@ class GateioFuturesTradeServiceTest extends GateioExchangeWiremock {
 
     // Mock metadata for contract value
     Map<Instrument, InstrumentMetaData> instruments = new HashMap<>();
-    instruments.put(btcUsdtPerp, InstrumentMetaData.builder()
-        .contractValue(new BigDecimal("0.0001"))
-        .build());
-    ((TestGateioExchange) exchange).setExchangeMetaData(new ExchangeMetaData(instruments, null, null, null, null));
+    instruments.put(
+        btcUsdtPerp, InstrumentMetaData.builder().contractValue(new BigDecimal("0.0001")).build());
+    ((TestGateioExchange) exchange)
+        .setExchangeMetaData(new ExchangeMetaData(instruments, null, null, null, null));
   }
-
 
   @Test
   void place_futures_limit_order() throws Exception {
-    LimitOrder limitOrder = new LimitOrder.Builder(OrderType.BID, btcUsdtPerp)
-        .limitPrice(new BigDecimal("50000"))
-        .originalAmount(BigDecimal.ONE)
-        .userReference("t-futures-limit-order")
-        .build();
+    LimitOrder limitOrder =
+        new LimitOrder.Builder(OrderType.BID, btcUsdtPerp)
+            .limitPrice(new BigDecimal("50000"))
+            .originalAmount(BigDecimal.ONE)
+            .userReference("t-futures-limit-order")
+            .build();
 
     String orderId = gateioTradeService.placeLimitOrder(limitOrder);
     assertThat(orderId).isEqualTo("12345678");
   }
 
-
   @Test
   void place_futures_market_order() throws Exception {
-    MarketOrder marketOrder = new MarketOrder.Builder(OrderType.ASK, btcUsdtPerp)
-        .originalAmount(BigDecimal.ONE)
-        .userReference("t-futures-market-order")
-        .build();
+    MarketOrder marketOrder =
+        new MarketOrder.Builder(OrderType.ASK, btcUsdtPerp)
+            .originalAmount(BigDecimal.ONE)
+            .userReference("t-futures-market-order")
+            .build();
 
     String orderId = gateioTradeService.placeMarketOrder(marketOrder);
     assertThat(orderId).isEqualTo("87654321");
@@ -72,19 +72,21 @@ class GateioFuturesTradeServiceTest extends GateioExchangeWiremock {
 
   @Test
   void cancel_futures_order() throws Exception {
-    boolean cancelled = gateioTradeService.cancelOrder(
-        new DefaultCancelOrderByInstrumentAndIdParams(btcUsdtPerp, "15675394"));
+    boolean cancelled =
+        gateioTradeService.cancelOrder(
+            new DefaultCancelOrderByInstrumentAndIdParams(btcUsdtPerp, "15675394"));
 
     assertThat(cancelled).isTrue();
   }
 
   @Test
   void change_futures_order() throws Exception {
-    LimitOrder limitOrder = new LimitOrder.Builder(OrderType.BID, btcUsdtPerp)
-        .id("15675394")
-        .originalAmount(BigDecimal.ONE)
-        .limitPrice(new BigDecimal("50000"))
-        .build();
+    LimitOrder limitOrder =
+        new LimitOrder.Builder(OrderType.BID, btcUsdtPerp)
+            .id("15675394")
+            .originalAmount(BigDecimal.ONE)
+            .limitPrice(new BigDecimal("50000"))
+            .build();
 
     String orderId = gateioTradeService.changeOrder(limitOrder);
     assertThat(orderId).isEqualTo("15675394");
@@ -95,5 +97,4 @@ class GateioFuturesTradeServiceTest extends GateioExchangeWiremock {
       this.exchangeMetaData = exchangeMetaData;
     }
   }
-
 }

@@ -122,7 +122,7 @@ class GateioMarketDataServiceRawTest extends GateioExchangeWiremock {
   @Test
   void valid_currencypairs_details() throws Exception {
     List<GateioCurrencyPairDetails> details = gateioMarketDataServiceRaw.getCurrencyPairDetails();
-    assertThat(details).hasSize(3);
+    assertThat(details).hasSize(4);
     GateioCurrencyPairDetails expectedChz =
         GateioCurrencyPairDetails.builder()
             .id("CHZ_USDT")
@@ -140,6 +140,23 @@ class GateioMarketDataServiceRawTest extends GateioExchangeWiremock {
     GateioCurrencyPairDetails actualChz = details.get(1);
 
     assertThat(actualChz).isEqualTo(expectedChz);
+
+    GateioCurrencyPairDetails expectedAce =
+        GateioCurrencyPairDetails.builder()
+            .id("ACE_USDT")
+            .asset("ACE")
+            .quote("USDT")
+            .fee(new BigDecimal("0.2"))
+            .minAssetAmount(BigDecimal.ONE)
+            .minQuoteAmount(new BigDecimal("3"))
+            .assetScale(0)
+            .quoteScale(5)
+            .tradeStatus("untradable")
+            .startOfSells(Instant.parse("2020-12-07T04:00:00.000Z"))
+            .startOfBuys(Instant.parse("2023-12-22T05:00:00.000Z"))
+            .build();
+
+    assertThat(details.get(3)).isEqualTo(expectedAce);
   }
 
   @Test

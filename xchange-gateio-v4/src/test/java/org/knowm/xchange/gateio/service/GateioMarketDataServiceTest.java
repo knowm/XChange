@@ -95,10 +95,14 @@ class GateioMarketDataServiceTest extends GateioExchangeWiremock {
   }
 
   @Test
-  void getCurrencyPairs_valid() throws Exception {
+  void getCurrencyPairs_returnsEveryPairTheExchangeReported() throws Exception {
     List<CurrencyPair> actual = gateioMarketDataService.getCurrencyPairs();
 
     assertThat(actual)
-        .containsOnly(CurrencyPair.BTC_USDT, CurrencyPair.ETH_USDT, new CurrencyPair("CHZ/USDT"));
+        .containsOnly(
+            CurrencyPair.BTC_USDT,
+            CurrencyPair.ETH_USDT,
+            new CurrencyPair("CHZ/USDT"),
+            new CurrencyPair("ACE/USDT"));
   }
 }

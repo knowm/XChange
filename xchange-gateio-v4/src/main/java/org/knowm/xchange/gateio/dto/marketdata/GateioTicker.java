@@ -1,14 +1,11 @@
 package org.knowm.xchange.gateio.dto.marketdata;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import java.math.BigDecimal;
 import java.time.Instant;
 import lombok.Builder;
 import lombok.Data;
 import lombok.extern.jackson.Jacksonized;
-import org.knowm.xchange.currency.CurrencyPair;
-import org.knowm.xchange.gateio.config.converter.StringToCurrencyPairConverter;
 
 @Data
 @Builder
@@ -16,7 +13,7 @@ import org.knowm.xchange.gateio.config.converter.StringToCurrencyPairConverter;
 public class GateioTicker {
 
   @JsonProperty("currency_pair")
-//  @JsonDeserialize(converter = StringToCurrencyPairConverter.class)
+  //  @JsonDeserialize(converter = StringToCurrencyPairConverter.class)
   String currencyPair;
 
   @JsonProperty("last")

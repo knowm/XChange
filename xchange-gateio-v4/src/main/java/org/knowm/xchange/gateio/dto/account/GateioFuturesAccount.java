@@ -1,11 +1,10 @@
 package org.knowm.xchange.gateio.dto.account;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.math.BigDecimal;
 import lombok.Builder;
 import lombok.Data;
 import lombok.extern.jackson.Jacksonized;
-
-import java.math.BigDecimal;
 
 @Data
 @Builder
@@ -89,5 +88,4 @@ public class GateioFuturesAccount {
 
   @JsonProperty("enable_tiered_mm")
   private Boolean enableTieredMm;
-
 }

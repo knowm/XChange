@@ -113,6 +113,23 @@ public class GateioSpotWsExample {
                 throwable -> log.error("throwable", throwable));
     Thread.sleep(1000);
     log.info("limitBuyOrder is disposed: {}", limitBuyOrderDisposable.isDisposed());
+    LimitOrder amendBuyOrder =
+        new LimitOrder.Builder(BID, instrument)
+            .originalAmount(minAmount)
+            .userReference(limitBuyOrderUserRef)
+            .limitPrice(ticker.getLow().multiply(new BigDecimal("0.99")))
+            .build();
+    Disposable amendBuyOrderDisposable =
+        exchange
+            .getStreamingTradeService()
+            .changeOrder(amendBuyOrder)
+            .subscribe(
+                result -> {
+                  log.info("amendBuyOrder is send, retCode: {}", result);
+                },
+                throwable -> log.error("throwable", throwable));
+    Thread.sleep(1000);
+    log.info("amendBuyOrder is disposed: {}", amendBuyOrderDisposable.isDisposed());
     GateioCancelOrderParams cancelOrderParams1 =
         new GateioCancelOrderParams("", instrument, limitBuyOrderUserRef);
     Disposable cancelOrder1 =

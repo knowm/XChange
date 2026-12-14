@@ -54,6 +54,8 @@ public class GateioSpotManualExample {
     Disposable disposable =
         exchange
             .getStreamingMarketDataService()
+            // Gate.io spot.obu accepts only levels 50 and 400; use getOrderBookLegacy for
+            // 5/10/20/50/100-level snapshots
             .getOrderBook(instrument, 400)
             .subscribe(
                 orderBook -> {
@@ -76,7 +78,6 @@ public class GateioSpotManualExample {
   @Test
   @Disabled
   void geOrderBookTicker() throws Exception {
-    Thread.sleep(2000000);
     Disposable disposable =
         ((GateioStreamingMarketDataService) exchange.getStreamingMarketDataService())
             .getOrderBookTicker(instrument)

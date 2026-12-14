@@ -1,70 +1,177 @@
 package org.knowm.xchange.gateio;
 
-import org.junit.jupiter.api.Test;
-import org.knowm.xchange.currency.CurrencyPair;
-import org.knowm.xchange.derivative.FuturesContract;
-import org.knowm.xchange.dto.marketdata.CandleStickData;
-import org.knowm.xchange.dto.meta.InstrumentMetaData;
-import org.knowm.xchange.gateio.dto.marketdata.GateioFuturesCandlestick;
-import org.knowm.xchange.gateio.dto.marketdata.GateioInstrumentDetails;
-import org.knowm.xchange.gateio.dto.marketdata.GateioSpotCandlestick;
-import org.knowm.xchange.utils.ObjectMapperHelper;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Arrays;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
+import org.knowm.xchange.currency.Currency;
+import org.knowm.xchange.currency.CurrencyPair;
+import org.knowm.xchange.derivative.FuturesContract;
+import org.knowm.xchange.dto.Order;
+import org.knowm.xchange.dto.Order.OrderType;
+import org.knowm.xchange.dto.marketdata.CandleStickData;
+import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.trade.UserTrade;
+import org.knowm.xchange.gateio.dto.marketdata.GateioCurrencyPairDetails;
+import org.knowm.xchange.gateio.dto.marketdata.GateioFuturesCandlestick;
+import org.knowm.xchange.gateio.dto.marketdata.GateioInstrumentDetails;
+import org.knowm.xchange.gateio.dto.marketdata.GateioSpotCandlestick;
+import org.knowm.xchange.gateio.dto.trade.GateioSpotOrderResponse;
+import org.knowm.xchange.gateio.dto.trade.GateioUserTradeRaw;
+import org.knowm.xchange.utils.ObjectMapperHelper;
 
 class GateioAdaptersTest {
 
   @Test
   void toCandleStickDataSpotFutures() throws Exception {
-    try (InputStream is = getClass().getResourceAsStream("/__files/api_v4_futures_candlesticks.json")) {
+    try (InputStream is =
+        getClass().getResourceAsStream("/__files/api_v4_futures_candlesticks.json")) {
       assertThat(is).isNotNull();
-      GateioFuturesCandlestick[] candlesticks = ObjectMapperHelper.readValue(new String(is.readAllBytes()), GateioFuturesCandlestick[].class);
+      GateioFuturesCandlestick[] candlesticks =
+          ObjectMapperHelper.readValue(
+              new String(is.readAllBytes()), GateioFuturesCandlestick[].class);
 
       FuturesContract instrument = new FuturesContract("BTC/USDT/PERP");
-      CandleStickData candleStickData = GateioAdapters.toCandleStickDataFutures(
-          Arrays.asList(candlesticks), instrument, new BigDecimal("0.0001"));
+      CandleStickData candleStickData =
+          GateioAdapters.toCandleStickDataFutures(
+              Arrays.asList(candlesticks), instrument, new BigDecimal("0.0001"));
 
       assertThat(candleStickData.getInstrument()).isEqualTo(instrument);
       assertThat(candleStickData.getCandleSticks()).hasSize(1);
-      assertThat(candleStickData.getCandleSticks().get(0).getOpen()).isEqualTo(new BigDecimal("100"));
-      assertThat(candleStickData.getCandleSticks().get(0).getHigh()).isEqualTo(new BigDecimal("110"));
+      assertThat(candleStickData.getCandleSticks().get(0).getOpen())
+          .isEqualTo(new BigDecimal("100"));
+      assertThat(candleStickData.getCandleSticks().get(0).getHigh())
+          .isEqualTo(new BigDecimal("110"));
       assertThat(candleStickData.getCandleSticks().get(0).getLow()).isEqualTo(new BigDecimal("90"));
-      assertThat(candleStickData.getCandleSticks().get(0).getClose()).isEqualTo(new BigDecimal("105"));
-      assertThat(candleStickData.getCandleSticks().get(0).getVolume()).isEqualTo(new BigDecimal("0.001"));
-      assertThat(candleStickData.getCandleSticks().get(0).getQuotaVolume()).isEqualTo(new BigDecimal("1000"));
+      assertThat(candleStickData.getCandleSticks().get(0).getClose())
+          .isEqualTo(new BigDecimal("105"));
+      assertThat(candleStickData.getCandleSticks().get(0).getVolume())
+          .isEqualTo(new BigDecimal("0.001"));
+      assertThat(candleStickData.getCandleSticks().get(0).getQuotaVolume())
+          .isEqualTo(new BigDecimal("1000"));
     }
   }
 
   @Test
   void toCandleStickDataSpotSpot() throws Exception {
-    try (InputStream is = getClass().getResourceAsStream("/__files/api_v4_spot_candlesticks.json")) {
+    try (InputStream is =
+        getClass().getResourceAsStream("/__files/api_v4_spot_candlesticks.json")) {
       assertThat(is).isNotNull();
-      GateioSpotCandlestick[] candlesticks = ObjectMapperHelper.readValue(new String(is.readAllBytes()), GateioSpotCandlestick[].class);
+      GateioSpotCandlestick[] candlesticks =
+          ObjectMapperHelper.readValue(
+              new String(is.readAllBytes()), GateioSpotCandlestick[].class);
 
       CurrencyPair instrument = CurrencyPair.BTC_USDT;
-      CandleStickData candleStickData = GateioAdapters.toCandleStickDataSpot(
-          Arrays.asList(candlesticks), instrument);
+      CandleStickData candleStickData =
+          GateioAdapters.toCandleStickDataSpot(Arrays.asList(candlesticks), instrument);
 
       assertThat(candleStickData.getInstrument()).isEqualTo(instrument);
       assertThat(candleStickData.getCandleSticks()).hasSize(1);
-      assertThat(candleStickData.getCandleSticks().get(0).getOpen()).isEqualTo(new BigDecimal("100"));
-      assertThat(candleStickData.getCandleSticks().get(0).getHigh()).isEqualTo(new BigDecimal("110"));
+      assertThat(candleStickData.getCandleSticks().get(0).getOpen())
+          .isEqualTo(new BigDecimal("100"));
+      assertThat(candleStickData.getCandleSticks().get(0).getHigh())
+          .isEqualTo(new BigDecimal("110"));
       assertThat(candleStickData.getCandleSticks().get(0).getLow()).isEqualTo(new BigDecimal("90"));
-      assertThat(candleStickData.getCandleSticks().get(0).getClose()).isEqualTo(new BigDecimal("105"));
-      assertThat(candleStickData.getCandleSticks().get(0).getVolume()).isEqualTo(new BigDecimal("1000"));
-      assertThat(candleStickData.getCandleSticks().get(0).getQuotaVolume()).isEqualTo(new BigDecimal("10"));
+      assertThat(candleStickData.getCandleSticks().get(0).getClose())
+          .isEqualTo(new BigDecimal("105"));
+      assertThat(candleStickData.getCandleSticks().get(0).getVolume())
+          .isEqualTo(new BigDecimal("1000"));
+      assertThat(candleStickData.getCandleSticks().get(0).getQuotaVolume())
+          .isEqualTo(new BigDecimal("10"));
+    }
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaDataSpotStepSizes() throws Exception {
+    try (InputStream is =
+        getClass().getResourceAsStream("/__files/api_v4_spot_currency_pairs.json")) {
+      assertThat(is).isNotNull();
+      GateioCurrencyPairDetails[] detailsArray =
+          ObjectMapperHelper.readValue(
+              new String(is.readAllBytes()), GateioCurrencyPairDetails[].class);
+
+      GateioCurrencyPairDetails btcUsdt =
+          Arrays.stream(detailsArray)
+              .filter(details -> "BTC_USDT".equals(details.getId()))
+              .findFirst()
+              .orElseThrow();
+
+      InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(btcUsdt);
+
+      assertThat(metaData.getAmountStepSize()).isEqualByComparingTo(new BigDecimal("0.0001"));
+      assertThat(metaData.getPriceStepSize()).isEqualByComparingTo(new BigDecimal("0.1"));
+    }
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaDataSpotWithoutPrecision() {
+    GateioCurrencyPairDetails details =
+        GateioCurrencyPairDetails.builder().asset("BTC").quote("USDT").build();
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.getAmountStepSize()).isNull();
+    assertThat(metaData.getPriceStepSize()).isNull();
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaDataSpotWholeNumbersPrecision() {
+    GateioCurrencyPairDetails details =
+        GateioCurrencyPairDetails.builder()
+            .asset("ACE")
+            .quote("USDT")
+            .assetScale(0)
+            .quoteScale(5)
+            .build();
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.getAmountStepSize()).isEqualByComparingTo(BigDecimal.ONE);
+    assertThat(metaData.getPriceStepSize()).isEqualByComparingTo(new BigDecimal("0.00001"));
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaDataSpotMarketOrderEnabled() {
+    GateioCurrencyPairDetails details =
+        GateioCurrencyPairDetails.builder().asset("BTC").quote("USDT").build();
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.isMarketOrderEnabled()).isTrue();
+  }
+
+  @Test
+  void instrumentToInstrumentMetaDataFuturesMarketOrderEnabled() throws Exception {
+    try (InputStream is =
+        getClass().getResourceAsStream("/__files/api_v4_instrument_details.json")) {
+      assertThat(is).isNotNull();
+      GateioInstrumentDetails[] detailsArray =
+          ObjectMapperHelper.readValue(
+              new String(is.readAllBytes()), GateioInstrumentDetails[].class);
+
+      GateioInstrumentDetails btcUsdt =
+          Arrays.stream(detailsArray)
+              .filter(details -> "BTC_USDT".equals(details.getName()))
+              .findFirst()
+              .orElseThrow();
+
+      InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(btcUsdt);
+
+      assertThat(metaData.isMarketOrderEnabled()).isTrue();
     }
   }
 
   @Test
   void instrumentToInstrumentMetaData() throws Exception {
-    try (InputStream is = getClass().getResourceAsStream("/__files/api_v4_instrument_details.json")) {
+    try (InputStream is =
+        getClass().getResourceAsStream("/__files/api_v4_instrument_details.json")) {
       assertThat(is).isNotNull();
-      GateioInstrumentDetails[] detailsArray = ObjectMapperHelper.readValue(new String(is.readAllBytes()), GateioInstrumentDetails[].class);
+      GateioInstrumentDetails[] detailsArray =
+          ObjectMapperHelper.readValue(
+              new String(is.readAllBytes()), GateioInstrumentDetails[].class);
       GateioInstrumentDetails details = detailsArray[0];
 
       InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
@@ -78,5 +185,116 @@ class GateioAdaptersTest {
       assertThat(metaData.getPriceScale()).isEqualTo(1);
       assertThat(metaData.getContractValue()).isEqualByComparingTo(new BigDecimal("0.0001"));
     }
+  }
+
+  @Test
+  void toOrderSpotFeePaidInGateToken() {
+    // a real spot.orders update for an account with GT deduction enabled: `fee` is reported as
+    // zero in the traded currency and the fee actually paid in GateToken is in `gt_fee`
+    GateioSpotOrderResponse response =
+        GateioSpotOrderResponse.builder()
+            .id("1176174439818")
+            .clientOrderId("t-1796270981419395")
+            .createdAt(Instant.ofEpochMilli(1796270981634L))
+            .status("finish")
+            .currencyPair(new CurrencyPair("SOL", "USDT"))
+            .type("market")
+            .account("unified")
+            .side(OrderType.BID)
+            .amount(new BigDecimal("5.06"))
+            .price(BigDecimal.ZERO)
+            .timeInForce("ioc")
+            .amountLeftToFill(new BigDecimal("0.0697"))
+            .filledAmount(new BigDecimal("0.07"))
+            .filledTotalQuote(new BigDecimal("4.9903"))
+            .avgDealPrice(new BigDecimal("71.29"))
+            .fee(BigDecimal.ZERO)
+            .feeCurrency(Currency.SOL)
+            .gtFee(new BigDecimal("0.00062204019607843137"))
+            .gtDiscount(true)
+            .finishAs("filled")
+            .build();
+
+    Order order = GateioAdapters.toOrder(response);
+
+    assertThat(order.getFee()).isEqualByComparingTo(new BigDecimal("0.00062204019607843137"));
+    assertThat(order.getFeeCurrency()).isEqualTo(Currency.GT);
+  }
+
+  @Test
+  void toOrderSpotFeeWithoutGateTokenDeductionIsUnchanged() {
+    GateioSpotOrderResponse response =
+        GateioSpotOrderResponse.builder()
+            .id("342251629898")
+            .clientOrderId("t-valid-market-buy-order")
+            .createdAt(Instant.ofEpochMilli(1685830058451L))
+            .status("finish")
+            .currencyPair(CurrencyPair.BTC_USDT)
+            .type("market")
+            .account("spot")
+            .side(OrderType.BID)
+            .amount(new BigDecimal("20"))
+            .price(BigDecimal.ZERO)
+            .timeInForce("ioc")
+            .amountLeftToFill(new BigDecimal("1.07319"))
+            .filledAmount(new BigDecimal("1"))
+            .filledTotalQuote(new BigDecimal("18.92681"))
+            .avgDealPrice(new BigDecimal("27038.3"))
+            .fee(new BigDecimal("0.0000014"))
+            .feeCurrency(Currency.BTC)
+            .gtFee(BigDecimal.ZERO)
+            .gtDiscount(false)
+            .finishAs("filled")
+            .build();
+
+    Order order = GateioAdapters.toOrder(response);
+
+    assertThat(order.getFee()).isEqualByComparingTo(new BigDecimal("0.0000014"));
+    assertThat(order.getFeeCurrency()).isEqualTo(Currency.BTC);
+  }
+
+  @Test
+  void toUserTradeFeePaidInGateToken() {
+    GateioUserTradeRaw raw =
+        GateioUserTradeRaw.builder()
+            .id(6068789332L)
+            .timeMs(Instant.ofEpochMilli(1691702286356L))
+            .currencyPair(CurrencyPair.BTC_USDT)
+            .side(OrderType.ASK)
+            .amount(new BigDecimal("0.00005"))
+            .price(new BigDecimal("29447.2"))
+            .orderId(381064942553L)
+            .fee(BigDecimal.ZERO)
+            .feeCurrency(Currency.BTC)
+            .gtFee(new BigDecimal("0.00062204019607843137"))
+            .build();
+
+    UserTrade userTrade = GateioAdapters.toUserTrade(raw);
+
+    assertThat(userTrade.getFeeAmount())
+        .isEqualByComparingTo(new BigDecimal("0.00062204019607843137"));
+    assertThat(userTrade.getFeeCurrency()).isEqualTo(Currency.GT);
+  }
+
+  @Test
+  void toUserTradeFeeWithoutGateTokenDeductionIsUnchanged() {
+    GateioUserTradeRaw raw =
+        GateioUserTradeRaw.builder()
+            .id(6068789332L)
+            .timeMs(Instant.ofEpochMilli(1691702286356L))
+            .currencyPair(CurrencyPair.BTC_USDT)
+            .side(OrderType.ASK)
+            .amount(new BigDecimal("0.00005"))
+            .price(new BigDecimal("29447.2"))
+            .orderId(381064942553L)
+            .fee(new BigDecimal("0.00294472"))
+            .feeCurrency(Currency.USDT)
+            .gtFee(BigDecimal.ZERO)
+            .build();
+
+    UserTrade userTrade = GateioAdapters.toUserTrade(raw);
+
+    assertThat(userTrade.getFeeAmount()).isEqualByComparingTo(new BigDecimal("0.00294472"));
+    assertThat(userTrade.getFeeCurrency()).isEqualTo(Currency.USDT);
   }
 }

@@ -13,7 +13,8 @@ import org.knowm.xchange.service.BaseResilientExchangeService;
 import org.knowm.xchange.service.BaseService;
 import si.mazi.rescu.ParamsDigest;
 
-public class GateioBaseService extends BaseResilientExchangeService<GateioExchange> implements BaseService {
+public class GateioBaseService extends BaseResilientExchangeService<GateioExchange>
+    implements BaseService {
 
   protected final String apiKey;
   protected final Gateio gateio;
@@ -30,8 +31,7 @@ public class GateioBaseService extends BaseResilientExchangeService<GateioExchan
                   clientConfig.setJacksonObjectMapperFactory(
                       new GateioJacksonObjectMapperFactory());
                   clientConfig.addDefaultParam(HeaderParam.class, "X-Gate-Size-Decimal", "1");
-                }
-            )
+                })
             .restProxyFactory(
                 Config.getInstance()
                     .getRestProxyFactoryClass()
@@ -45,8 +45,8 @@ public class GateioBaseService extends BaseResilientExchangeService<GateioExchan
                 GateioV4Authenticated.class, exchange.getExchangeSpecification())
             .clientConfigCustomizer(
                 clientConfig -> {
-                    clientConfig.setJacksonObjectMapperFactory(
-                        new GateioJacksonObjectMapperFactory());
+                  clientConfig.setJacksonObjectMapperFactory(
+                      new GateioJacksonObjectMapperFactory());
                   clientConfig.addDefaultParam(HeaderParam.class, "X-Gate-Size-Decimal", "1");
                 })
             .restProxyFactory(

@@ -22,7 +22,9 @@ public class GateioOrderBookV2Notification extends GateioWsNotification {
   @Override
   public String getUniqueChannelName() {
     String suffix =
-        result.getContract() != null ? Config.CHANNEL_NAME_DELIMITER + result.getContract() : "";
+        result.getInstrument() != null
+            ? Config.CHANNEL_NAME_DELIMITER + result.getInstrument()
+            : "";
     return super.getUniqueChannelName() + suffix;
   }
 }

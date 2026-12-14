@@ -1,8 +1,9 @@
 package info.bitrich.xchangestream.gateio;
 
 import static info.bitrich.xchangestream.gateio.config.Config.*;
-import static org.knowm.xchange.gateio.GateioResilience.CANCEL_ORDER;
-import static org.knowm.xchange.gateio.GateioResilience.PLACE_ORDER;
+import static org.knowm.xchange.gateio.GateioResilience.WS_CANCEL_ORDER;
+import static org.knowm.xchange.gateio.GateioResilience.WS_FUTURES_CANCEL_ORDER;
+import static org.knowm.xchange.gateio.GateioResilience.WS_PLACE_ORDER;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -36,7 +37,6 @@ import org.knowm.xchange.dto.trade.UserTrade;
 import org.knowm.xchange.gateio.GateioErrorAdapter;
 import org.knowm.xchange.gateio.dto.GateioException;
 import org.knowm.xchange.gateio.dto.trade.GateioCancelOrderParams;
-import org.knowm.xchange.gateio.dto.trade.GateioFuturesOrderRequest;
 import org.knowm.xchange.instrument.Instrument;
 import org.knowm.xchange.service.trade.params.CancelOrderParams;
 import org.knowm.xchange.service.trade.params.DefaultCancelOrderByInstrumentAndIdParams;
@@ -196,7 +196,7 @@ public class GateioStreamingTradeService implements StreamingTradeService {
                           }
                         }))
         .compose(
-            RateLimiterOperator.of(resilienceRegistries.rateLimiters().rateLimiter(PLACE_ORDER)))
+            RateLimiterOperator.of(resilienceRegistries.rateLimiters().rateLimiter(WS_PLACE_ORDER)))
         .firstElement()
         .toSingle();
   }
@@ -248,7 +248,9 @@ public class GateioStreamingTradeService implements StreamingTradeService {
         return observable
             .compose(
                 RateLimiterOperator.of(
-                    resilienceRegistries.rateLimiters().rateLimiter((CANCEL_ORDER))))
+                    resilienceRegistries
+                        .rateLimiters()
+                        .rateLimiter(cancelRateLimiterName(instrument))))
             .firstElement()
             .toSingle();
       } else throw new IllegalArgumentException("id or instrument is empty");
@@ -257,40 +259,94 @@ public class GateioStreamingTradeService implements StreamingTradeService {
     }
   }
 
+  /**
+   * Amends an existing order over the Gate.io {@code *.order_amend} WebSocket channels.
+   *
+   * <p>For a spot order {@code amount} is the new total quantity of the order, not the unfilled
+   * part and not a delta: Gate.io cancels the order when the new quantity is below the already
+   * filled one, while reducing the quantity alone keeps the position in the queue. Changing the
+   * price (or increasing the quantity) moves the order to the end of the new price level.
+   *
+   * <p>The order is addressed by its user reference (the Gate.io {@code text} field), falling back
+   * to the exchange order ID; Gate.io resolves a user reference only while the order is open.
+   *
+   * <p>Like {@link #placeLimitOrder(LimitOrder, Object...)}, the returned single fails with a
+   * timeout when the exchange does not answer the amendment in time.
+   *
+   * @param order the order to amend, carrying the new price and/or the new total amount
+   * @param args unused
+   * @return {@code 0} when the amendment was accepted, otherwise a code from {@link
+   *     GateioErrorLabels}
+   */
   @Override
   public Single<Integer> changeOrder(LimitOrder order, Object... args) {
     String reqId = IdGenerator.getInstance().requestIdTimeMicroseconds();
     if (order.getInstrument() instanceof FuturesContract) {
       BigDecimal contractValue =
           exchangeMetaData.getInstruments().get(order.getInstrument()).getContractValue();
-      Observable<Integer> observable =
-          userTradeStreamingService
-              .subscribeChannel(FUTURES_ORDER_AMEND_CHANNEL, reqId, order, contractValue)
-              .flatMap(
-                  node -> {
-                    TypeReference<
-                            GateioUserTradeWsResponse<
-                                GateioWsOrderPayload<GateioFuturesOrderRequest>>>
-                        typeReference = new TypeReference<>() {};
-                    GateioUserTradeWsResponse<GateioWsOrderPayload<GateioFuturesOrderRequest>>
-                        response = mapper.treeToValue(node, typeReference);
-                    if (response != null && response.getHeader().getStatus().equals("200")) {
-                      return Observable.just(0);
-                    } else {
-                      assert response != null;
-                      LOG.info("Error changing order: {}", response.getData().getErrs());
-                      return Observable.just(
-                          GateioErrorLabels.convert(response.getData().getErrs().getLabel()));
-                    }
-                  });
-      return observable
-          .compose(
-              RateLimiterOperator.of(
-                  resilienceRegistries.rateLimiters().rateLimiter((PLACE_ORDER))))
-          .firstElement()
-          .toSingle();
+      return toAmendResult(
+          userTradeStreamingService.subscribeChannel(
+              FUTURES_ORDER_AMEND_CHANNEL, reqId, order, contractValue),
+          WS_PLACE_ORDER);
     } else {
-      throw new UnsupportedOperationException("Only future market orders are supported");
+      return toAmendResult(
+          userTradeStreamingService.subscribeChannel(SPOT_ORDER_AMEND_CHANNEL, reqId, order),
+          WS_PLACE_ORDER);
     }
+  }
+
+  /**
+   * Maps an {@code order_amend} notification to an operation result code and charges the rate
+   * limiter of the transport that counts the request. Only the response header and {@code
+   * data.errs} are read, so the type of {@code data.result} stays unknown, exactly as in {@link
+   * #placeOrder}. A response without a header, without {@code data} or without {@code errs} is
+   * reported as an unknown error instead of failing the single.
+   */
+  private Single<Integer> toAmendResult(
+      Observable<JsonNode> notifications, String rateLimiterName) {
+    return notifications
+        .take(1)
+        .timeout(
+            WS_CONNECTION_TIMEOUT.toMillis(),
+            TimeUnit.MILLISECONDS,
+            Observable.error(new TimeoutException("Socket timeout")))
+        .flatMap(
+            node -> {
+              TypeReference<GateioUserTradeWsResponse<GateioWsOrderPayload<?>>> typeReference =
+                  new TypeReference<>() {};
+              GateioUserTradeWsResponse<GateioWsOrderPayload<?>> response =
+                  mapper.treeToValue(node, typeReference);
+              if (response != null
+                  && response.getHeader() != null
+                  && "200".equals(response.getHeader().getStatus())) {
+                return Observable.just(0);
+              } else {
+                LOG.info(
+                    "Error changing order: {}",
+                    response != null && response.getData() != null
+                        ? response.getData().getErrs()
+                        : null);
+                String label =
+                    response != null
+                            && response.getData() != null
+                            && response.getData().getErrs() != null
+                        ? response.getData().getErrs().getLabel()
+                        : null;
+                return Observable.just(label != null ? GateioErrorLabels.convert(label) : -1);
+              }
+            })
+        .compose(
+            RateLimiterOperator.of(
+                resilienceRegistries.rateLimiters().rateLimiter(rateLimiterName)))
+        .firstElement()
+        .toSingle();
+  }
+
+  /**
+   * Gate.io counts WebSocket cancellations separately from the REST ones and allows noticeably more
+   * futures cancellations per second than spot ones, so each of them gets its own limiter.
+   */
+  static String cancelRateLimiterName(Instrument instrument) {
+    return instrument instanceof FuturesContract ? WS_FUTURES_CANCEL_ORDER : WS_CANCEL_ORDER;
   }
 }

@@ -6,5 +6,4 @@ import org.knowm.xchange.dto.Order;
 @AllArgsConstructor
 public class GateioOrderFlags implements Order.IOrderFlags {
   public GateioTimeInForce timeInForce;
-
 }

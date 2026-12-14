@@ -18,12 +18,24 @@ class GateioExchangeTest extends GateioExchangeWiremock {
             .counterMinimumAmount(BigDecimal.ONE)
             .volumeScale(4)
             .priceScale(1)
-            .marketOrderEnabled(false)
+            .amountStepSize(new BigDecimal("0.0001"))
+            .priceStepSize(new BigDecimal("0.1"))
+            .marketOrderEnabled(true)
             .build();
 
     InstrumentMetaData actual =
         exchange.getExchangeMetaData().getInstruments().get(CurrencyPair.BTC_USDT);
 
     assertThat(actual).usingRecursiveComparison().isEqualTo(expected);
+  }
+
+  @Test
+  void metadata_coversEveryPairTheExchangeReported() {
+    InstrumentMetaData actual =
+        exchange.getExchangeMetaData().getInstruments().get(new CurrencyPair("ACE/USDT"));
+
+    assertThat(actual).isNotNull();
+    assertThat(actual.getAmountStepSize()).isEqualByComparingTo(BigDecimal.ONE);
+    assertThat(actual.getPriceStepSize()).isEqualByComparingTo(new BigDecimal("0.00001"));
   }
 }

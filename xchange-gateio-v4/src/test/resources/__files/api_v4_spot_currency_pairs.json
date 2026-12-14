@@ -36,5 +36,18 @@
     "trade_status": "tradable",
     "sell_start": 0,
     "buy_start": 0
+  },
+  {
+    "id": "ACE_USDT",
+    "base": "ACE",
+    "quote": "USDT",
+    "fee": "0.2",
+    "min_base_amount": "1",
+    "min_quote_amount": "3",
+    "amount_precision": 0,
+    "precision": 5,
+    "trade_status": "untradable",
+    "sell_start": 1607313600,
+    "buy_start": 1703221200
   }
 ]
