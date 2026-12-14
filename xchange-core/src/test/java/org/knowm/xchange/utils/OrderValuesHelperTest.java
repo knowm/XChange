@@ -35,6 +35,20 @@ class OrderValuesHelperTest {
   }
 
   @Test
+  void shouldNotAdjustAmountAboveTheInputWhenTheStepCountHasManyDigits() {
+    // given
+    given(pairMetaData.getAmountStepSize()).willReturn(new BigDecimal("0.000000001"));
+    given(pairMetaData.getVolumeScale()).willReturn(null);
+    BigDecimal amount = new BigDecimal("98765432.123456789");
+
+    // when
+    BigDecimal result = adjuster.adjustAmount(amount);
+
+    // then
+    assertThat(result).isEqualByComparingTo(amount);
+  }
+
+  @Test
   void shouldAdjustAmountToScale() {
     // given
     given(pairMetaData.getAmountStepSize()).willReturn(null);
