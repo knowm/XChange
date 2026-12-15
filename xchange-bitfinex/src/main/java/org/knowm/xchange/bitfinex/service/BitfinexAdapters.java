@@ -22,7 +22,6 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.knowm.xchange.bitfinex.config.Config;
@@ -83,23 +82,24 @@ import org.knowm.xchange.utils.DateUtils;
 import org.knowm.xchange.utils.jackson.CurrencyPairDeserializer;
 
 @Slf4j
-@UtilityClass
-public class BitfinexAdapters {
+public final class BitfinexAdapters {
 
-  public final long CATEGORY_TRANSFER = 51L;
+  public static final long CATEGORY_TRANSFER = 51L;
   private static final Pattern WALLET_TRANSFER_PATTERN =
       Pattern.compile(("transfer of .* from wallet .* to .* on wallet .*"));
   private static final Pattern SUB_ACCOUNT_TRANSFER_PATTERN =
       Pattern.compile(("transfer of .* from .* to exchange sa\\(.*\\).*"));
   private static final Pattern WITHDRAWAL_PATTERN = Pattern.compile((".* withdrawal .*"));
 
-  private final ObjectMapper mapper = Config.getInstance().getObjectMapper();
+  private static final ObjectMapper mapper = Config.getInstance().getObjectMapper();
 
-  private final AtomicBoolean warnedStopLimit = new AtomicBoolean();
+  private static final AtomicBoolean warnedStopLimit = new AtomicBoolean();
 
-  private final Map<String, String> STRING_TO_CURRENCY = new HashMap<>();
+  private static final Map<String, String> STRING_TO_CURRENCY = new HashMap<>();
 
-  public void putCurrencyMapping(String exchangeCurrencyId, String commonCurrencyId) {
+  private BitfinexAdapters() {}
+
+  public static void putCurrencyMapping(String exchangeCurrencyId, String commonCurrencyId) {
     STRING_TO_CURRENCY.put(exchangeCurrencyId, commonCurrencyId);
   }
 
@@ -108,7 +108,7 @@ public class BitfinexAdapters {
    * The API returns the fee per currency in each tier and does not make any promises that they are
    * all the same, so this adapter will use the fee per currency instead of the fee per tier.
    */
-  public Map<Instrument, Fee> adaptDynamicTradingFees(
+  public static Map<Instrument, Fee> adaptDynamicTradingFees(
       BitfinexTradingFeeResponse[] responses, List<Instrument> currencyPairs) {
     Map<Instrument, Fee> result = new HashMap<>();
     for (BitfinexTradingFeeResponse response : responses) {
@@ -136,7 +136,7 @@ public class BitfinexAdapters {
     return result;
   }
 
-  public String adaptBitfinexCurrency(String bitfinexSymbol) {
+  public static String adaptBitfinexCurrency(String bitfinexSymbol) {
     String currentValue = bitfinexSymbol;
 
     // mapping can be nested, e.g. USTF0 -> USDT -> USDt
@@ -154,13 +154,13 @@ public class BitfinexAdapters {
     return currentValue;
   }
 
-  public CurrencyPair toXChangeCurrencyPair(CurrencyPair currencyPair) {
+  public static CurrencyPair toXChangeCurrencyPair(CurrencyPair currencyPair) {
     return new CurrencyPair(
         toCurrency(currencyPair.getBase().getCurrencyCode()),
         toCurrency(currencyPair.getCounter().getCurrencyCode()));
   }
 
-  public String adaptOrderType(OrderType type) {
+  public static String adaptOrderType(OrderType type) {
     switch (type) {
       case BID:
       case EXIT_BID:
@@ -173,7 +173,7 @@ public class BitfinexAdapters {
     throw new IllegalArgumentException(String.format("Unexpected type of order: %s", type));
   }
 
-  public BitfinexOrderType adaptOrderFlagsToType(Set<Order.IOrderFlags> flags) {
+  public static BitfinexOrderType adaptOrderFlagsToType(Set<Order.IOrderFlags> flags) {
     if (flags.contains(BitfinexOrderFlags.MARGIN)) {
       if (flags.contains(BitfinexOrderFlags.FILL_OR_KILL)) {
         return BitfinexOrderType.MARGIN_FILL_OR_KILL;
@@ -197,7 +197,7 @@ public class BitfinexAdapters {
     }
   }
 
-  public CurrencyPair adaptCurrencyPair(String bitfinexSymbol) {
+  public static CurrencyPair adaptCurrencyPair(String bitfinexSymbol) {
     String tradableIdentifier;
     String transactionCurrency;
     int startIndex =
@@ -215,7 +215,7 @@ public class BitfinexAdapters {
     return new CurrencyPair(toCurrency(tradableIdentifier), toCurrency(transactionCurrency));
   }
 
-  public OrderStatus adaptOrderStatus(BitfinexOrderStatusResponse order) {
+  public static OrderStatus adaptOrderStatus(BitfinexOrderStatusResponse order) {
 
     if (order.isCancelled()) return OrderStatus.CANCELED;
     else if (order.getExecutedAmount().compareTo(BigDecimal.ZERO) == 0) return OrderStatus.NEW;
@@ -226,11 +226,11 @@ public class BitfinexAdapters {
     else return null;
   }
 
-  public String adaptCurrencyPair(CurrencyPair pair) {
+  public static String adaptCurrencyPair(CurrencyPair pair) {
     return BitfinexUtils.toPairString(pair);
   }
 
-  public OrderBook adaptOrderBook(BitfinexDepth btceDepth, Instrument instrument) {
+  public static OrderBook adaptOrderBook(BitfinexDepth btceDepth, Instrument instrument) {
 
     OrdersContainer asksOrdersContainer =
         adaptOrders(btceDepth.getAsks(), instrument, OrderType.ASK);
@@ -243,7 +243,7 @@ public class BitfinexAdapters {
         bidsOrdersContainer.getLimitOrders());
   }
 
-  public OrdersContainer adaptOrders(
+  public static OrdersContainer adaptOrders(
       BitfinexLevel[] bitfinexLevels, Instrument instrument, OrderType orderType) {
 
     BigDecimal maxTimestamp = new BigDecimal(Long.MIN_VALUE);
@@ -268,7 +268,7 @@ public class BitfinexAdapters {
     return new OrdersContainer(maxTimestampInMillis, limitOrders);
   }
 
-  public LimitOrder adaptOrder(
+  public static LimitOrder adaptOrder(
       BigDecimal originalAmount,
       BigDecimal price,
       Instrument instrument,
@@ -278,7 +278,7 @@ public class BitfinexAdapters {
     return new LimitOrder(orderType, originalAmount, instrument, "", timestamp, price);
   }
 
-  public List<FixedRateLoanOrder> adaptFixedRateLoanOrders(
+  public static List<FixedRateLoanOrder> adaptFixedRateLoanOrders(
       BitfinexLendLevel[] orders, String currency, String orderType, String id) {
 
     List<FixedRateLoanOrder> loanOrders = new ArrayList<>(orders.length);
@@ -304,7 +304,7 @@ public class BitfinexAdapters {
     return loanOrders;
   }
 
-  public FixedRateLoanOrder adaptFixedRateLoanOrder(
+  public static FixedRateLoanOrder adaptFixedRateLoanOrder(
       String currency,
       BigDecimal amount,
       int dayPeriod,
@@ -317,7 +317,7 @@ public class BitfinexAdapters {
     return new FixedRateLoanOrder(orderType, currency, amount, dayPeriod, id, null, rate);
   }
 
-  public List<FloatingRateLoanOrder> adaptFloatingRateLoanOrders(
+  public static List<FloatingRateLoanOrder> adaptFloatingRateLoanOrders(
       BitfinexLendLevel[] orders, String currency, String orderType, String id) {
 
     List<FloatingRateLoanOrder> loanOrders = new ArrayList<>(orders.length);
@@ -343,7 +343,7 @@ public class BitfinexAdapters {
     return loanOrders;
   }
 
-  public FloatingRateLoanOrder adaptFloatingRateLoanOrder(
+  public static FloatingRateLoanOrder adaptFloatingRateLoanOrder(
       String currency,
       BigDecimal amount,
       int dayPeriod,
@@ -356,7 +356,7 @@ public class BitfinexAdapters {
     return new FloatingRateLoanOrder(orderType, currency, amount, dayPeriod, id, null, rate);
   }
 
-  public Trade adaptTrade(BitfinexTrade trade, CurrencyPair currencyPair) {
+  public static Trade adaptTrade(BitfinexTrade trade, CurrencyPair currencyPair) {
 
     OrderType orderType = trade.getType().equals("buy") ? OrderType.BID : OrderType.ASK;
     BigDecimal amount = trade.getAmount();
@@ -374,7 +374,7 @@ public class BitfinexAdapters {
         .build();
   }
 
-  public Trades adaptTrades(BitfinexTrade[] trades, CurrencyPair currencyPair) {
+  public static Trades adaptTrades(BitfinexTrade[] trades, CurrencyPair currencyPair) {
 
     List<Trade> tradesList = new ArrayList<>(trades.length);
     long lastTradeId = 0;
@@ -388,7 +388,7 @@ public class BitfinexAdapters {
     return new Trades(tradesList, lastTradeId, TradeSortType.SortByID);
   }
 
-  public Ticker adaptTicker(BitfinexTicker bitfinexTicker, CurrencyPair currencyPair) {
+  public static Ticker adaptTicker(BitfinexTicker bitfinexTicker, CurrencyPair currencyPair) {
 
     BigDecimal last = bitfinexTicker.getLast_price();
     BigDecimal bid = bitfinexTicker.getBid();
@@ -415,7 +415,7 @@ public class BitfinexAdapters {
         .build();
   }
 
-  public List<Wallet> adaptWallets(BitfinexBalancesResponse[] response) {
+  public static List<Wallet> adaptWallets(BitfinexBalancesResponse[] response) {
 
     Map<String, Map<String, BigDecimal[]>> walletsBalancesMap = new HashMap<>();
 
@@ -460,7 +460,7 @@ public class BitfinexAdapters {
     return wallets;
   }
 
-  public OpenOrders adaptOrders(BitfinexOrderStatusResponse[] activeOrders) {
+  public static OpenOrders adaptOrders(BitfinexOrderStatusResponse[] activeOrders) {
 
     List<LimitOrder> limitOrders = new ArrayList<>();
     List<Order> hiddenOrders = new ArrayList<>();
@@ -596,7 +596,7 @@ public class BitfinexAdapters {
     return new OpenOrders(limitOrders, hiddenOrders);
   }
 
-  private void stopLimitWarning() {
+  private static void stopLimitWarning() {
     if (warnedStopLimit.compareAndSet(false, true)) {
       log.warn(
           "Found a stop-limit order. Bitfinex v1 API does not return limit prices for stop-limit "
@@ -605,7 +605,7 @@ public class BitfinexAdapters {
     }
   }
 
-  public UserTrades adaptTradeHistory(BitfinexTradeResponse[] trades, String symbol) {
+  public static UserTrades adaptTradeHistory(BitfinexTradeResponse[] trades, String symbol) {
 
     List<UserTrade> pastTrades = new ArrayList<>(trades.length);
     CurrencyPair currencyPair = adaptCurrencyPair(symbol);
@@ -631,7 +631,7 @@ public class BitfinexAdapters {
     return new UserTrades(pastTrades, TradeSortType.SortByTimestamp);
   }
 
-  public UserTrades adaptTradeHistoryV2(
+  public static UserTrades adaptTradeHistoryV2(
       List<org.knowm.xchange.bitfinex.v2.dto.trade.BitfinexTrade> bitfinexTrades) {
 
     List<UserTrade> pastTrades = new ArrayList<>(bitfinexTrades.size());
@@ -662,17 +662,17 @@ public class BitfinexAdapters {
     return new UserTrades(pastTrades, TradeSortType.SortByTimestamp);
   }
 
-  public Date toDate(Instant instant) {
+  public static Date toDate(Instant instant) {
     return Optional.ofNullable(instant).map(Date::from).orElse(null);
   }
 
-  private Date convertBigDecimalTimestampToDate(BigDecimal timestamp) {
+  private static Date convertBigDecimalTimestampToDate(BigDecimal timestamp) {
 
     BigDecimal timestampInMillis = timestamp.multiply(new BigDecimal("1000"));
     return new Date(timestampInMillis.longValue());
   }
 
-  public ExchangeMetaData adaptMetaData(
+  public static ExchangeMetaData adaptMetaData(
       List<CurrencyPair> currencyPairs, ExchangeMetaData metaData) {
 
     Map<Instrument, InstrumentMetaData> pairsMap = metaData.getInstruments();
@@ -710,7 +710,8 @@ public class BitfinexAdapters {
     return metaData;
   }
 
-  public List<FundingRecord> adaptFundingHistory(List<BitfinexMovement> bitfinexMovementHistories) {
+  public static List<FundingRecord> adaptFundingHistory(
+      List<BitfinexMovement> bitfinexMovementHistories) {
     final List<FundingRecord> fundingRecords = new ArrayList<>();
     for (BitfinexMovement bitfinexMovement : bitfinexMovementHistories) {
 
@@ -755,7 +756,7 @@ public class BitfinexAdapters {
     return fundingRecords;
   }
 
-  public List<FundingRecord> adaptFundingHistory(
+  public static List<FundingRecord> adaptFundingHistory(
       BitfinexDepositWithdrawalHistoryResponse[] bitfinexDepositWithdrawalHistoryResponses) {
     final List<FundingRecord> fundingRecords = new ArrayList<>();
     for (BitfinexDepositWithdrawalHistoryResponse responseEntry :
@@ -816,7 +817,7 @@ public class BitfinexAdapters {
     return fundingRecords;
   }
 
-  public class OrdersContainer {
+  public static class OrdersContainer {
 
     private final long timestamp;
     private final List<LimitOrder> limitOrders;
@@ -846,7 +847,7 @@ public class BitfinexAdapters {
 
   ////// v2
 
-  public String adaptCurrencyPairsToTickersParam(Collection<CurrencyPair> currencyPairs) {
+  public static String adaptCurrencyPairsToTickersParam(Collection<CurrencyPair> currencyPairs) {
     return currencyPairs == null || currencyPairs.isEmpty()
         ? "ALL"
         : currencyPairs.stream()
@@ -854,7 +855,7 @@ public class BitfinexAdapters {
             .collect(Collectors.joining(","));
   }
 
-  public Ticker adaptTicker(
+  public static Ticker adaptTicker(
       org.knowm.xchange.bitfinex.v2.dto.marketdata.BitfinexTicker bitfinexTicker) {
 
     BigDecimal last = bitfinexTicker.getLastPrice();
@@ -889,7 +890,7 @@ public class BitfinexAdapters {
         .build();
   }
 
-  public Trade adaptPublicTrade(BitfinexPublicTrade trade, CurrencyPair currencyPair) {
+  public static Trade adaptPublicTrade(BitfinexPublicTrade trade, CurrencyPair currencyPair) {
 
     OrderType orderType = trade.getType();
     BigDecimal amount = trade.getAmount();
@@ -906,7 +907,7 @@ public class BitfinexAdapters {
         .build();
   }
 
-  public Trades adaptPublicTrades(BitfinexPublicTrade[] trades, CurrencyPair currencyPair) {
+  public static Trades adaptPublicTrades(BitfinexPublicTrade[] trades, CurrencyPair currencyPair) {
 
     List<Trade> tradesList = new ArrayList<>(trades.length);
     long lastTradeId = 0;
@@ -920,7 +921,7 @@ public class BitfinexAdapters {
     return new Trades(tradesList, lastTradeId, TradeSortType.SortByID);
   }
 
-  public org.knowm.xchange.bitfinex.v2.dto.marketdata.BitfinexTicker[] adoptBitfinexTickers(
+  public static org.knowm.xchange.bitfinex.v2.dto.marketdata.BitfinexTicker[] adoptBitfinexTickers(
       List<ArrayNode> tickers) throws IOException {
 
     return tickers.stream()
@@ -946,7 +947,7 @@ public class BitfinexAdapters {
         .toArray(org.knowm.xchange.bitfinex.v2.dto.marketdata.BitfinexTicker[]::new);
   }
 
-  public AccountInfo toAccountInfo(List<BitfinexWallet> bitfinexWallet) {
+  public static AccountInfo toAccountInfo(List<BitfinexWallet> bitfinexWallet) {
     Map<BitfinexWallet.Type, List<Balance>> balancesByWalletType =
         bitfinexWallet.stream()
             .collect(
@@ -962,11 +963,11 @@ public class BitfinexAdapters {
     return new AccountInfo(wallets);
   }
 
-  public Currency toCurrency(String bitfinexCurrency) {
+  public static Currency toCurrency(String bitfinexCurrency) {
     return Currency.getInstance(adaptBitfinexCurrency(bitfinexCurrency));
   }
 
-  public Balance toBalance(BitfinexWallet bitfinexWallet) {
+  public static Balance toBalance(BitfinexWallet bitfinexWallet) {
     return new Balance.Builder()
         .currency(bitfinexWallet.getCurrency())
         .available(bitfinexWallet.getAvailableBalance())
@@ -974,7 +975,7 @@ public class BitfinexAdapters {
         .build();
   }
 
-  public LimitOrder toLimitOrder(BitfinexOrderDetails bitfinexOrderDetails) {
+  public static LimitOrder toLimitOrder(BitfinexOrderDetails bitfinexOrderDetails) {
     OrderType orderType =
         bitfinexOrderDetails.getAmount().signum() > 0 ? OrderType.BID : OrderType.ASK;
     return new LimitOrder.Builder(orderType, bitfinexOrderDetails.getCurrencyPair())
@@ -989,7 +990,7 @@ public class BitfinexAdapters {
         .build();
   }
 
-  public Order toOrder(BitfinexOrderDetails bitfinexOrderDetails) {
+  public static Order toOrder(BitfinexOrderDetails bitfinexOrderDetails) {
     OrderType orderType =
         bitfinexOrderDetails.getAmountOrig().signum() > 0 ? OrderType.BID : OrderType.ASK;
     Order.Builder builder;
@@ -1034,7 +1035,7 @@ public class BitfinexAdapters {
         .build();
   }
 
-  public FundingRecord toFundingRecord(BitfinexLedgerEntry bitfinexLedgerEntry) {
+  public static FundingRecord toFundingRecord(BitfinexLedgerEntry bitfinexLedgerEntry) {
     return FundingRecord.builder()
         .internalId(String.valueOf(bitfinexLedgerEntry.getId()))
         .currency(bitfinexLedgerEntry.getCurrency())
@@ -1046,7 +1047,7 @@ public class BitfinexAdapters {
         .build();
   }
 
-  public FundingRecord.Type toFundingRecordType(String description) {
+  public static FundingRecord.Type toFundingRecordType(String description) {
     if (StringUtils.isEmpty(description)) {
       return null;
     }
@@ -1077,7 +1078,7 @@ public class BitfinexAdapters {
     return null;
   }
 
-  public Long toCategory(Type fundingRecordType) {
+  public static Long toCategory(Type fundingRecordType) {
     switch (fundingRecordType) {
       case INTERNAL_SUB_ACCOUNT_TRANSFER:
       case INTERNAL_WALLET_TRANSFER:
@@ -1087,7 +1088,7 @@ public class BitfinexAdapters {
     }
   }
 
-  public OpenPosition toOpenPosition(BitfinexPosition bitfinexPosition) {
+  public static OpenPosition toOpenPosition(BitfinexPosition bitfinexPosition) {
     return OpenPosition.builder()
         .instrument(new FuturesContract(bitfinexPosition.getCurrencyPair(), "PERP"))
         .id(bitfinexPosition.getPositionId())
