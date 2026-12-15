@@ -32,4 +32,16 @@ class TickerTest {
     Ticker copy = ObjectMapperHelper.viaJSON(ticker);
     assertThat(copy).isEqualToComparingFieldByField(ticker);
   }
+
+  @Test
+  void volumeIsNullWhenLastIsZeroWithNonZeroScale() {
+    Ticker ticker =
+        new Ticker.Builder()
+            .instrument(CurrencyPair.BTC_USD)
+            .quoteVolume(new BigDecimal("10"))
+            .last(new BigDecimal("0.00000000"))
+            .build();
+
+    assertThat(ticker.getVolume()).isNull();
+  }
 }
