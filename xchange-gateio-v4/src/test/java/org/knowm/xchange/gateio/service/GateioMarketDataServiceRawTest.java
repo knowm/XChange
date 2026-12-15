@@ -154,6 +154,7 @@ class GateioMarketDataServiceRawTest extends GateioExchangeWiremock {
             .tradeStatus("untradable")
             .startOfSells(Instant.parse("2020-12-07T04:00:00.000Z"))
             .startOfBuys(Instant.parse("2023-12-22T05:00:00.000Z"))
+            .type("normal")
             .build();
 
     assertThat(details.get(3)).isEqualTo(expectedAce);

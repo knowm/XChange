@@ -3,7 +3,6 @@ package org.knowm.xchange.gateio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.ExchangeFactory;
@@ -33,8 +32,9 @@ class GateioExchangeFuturesMetadataTest extends GateioExchangeWiremock {
 
     InstrumentMetaData eth = instruments.get(new FuturesContract("ETH/USDT/PERP"));
     assertThat(eth).isNotNull();
-    assertThat(eth.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
-    assertThat(eth.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1796785200L));
+    // the fixture also carries a trading ETH_USDT entry; the live status wins the dedupe
+    assertThat(eth.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    assertThat(eth.getDelistingDate()).isNull();
     // tokenized stocks, indices, metals, forex and commodities are not crypto derivatives
     assertThat(instruments)
         .doesNotContainKey(new FuturesContract("AAPL/USDT/PERP"))
