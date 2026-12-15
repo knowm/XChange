@@ -57,8 +57,16 @@ public class DateUtils {
     return iso8601Format.format(date);
   }
 
+  /**
+   * Converts a date to an ISO formatted String in UTC: yyyy-MM-dd'T'HH:mm:ss.SSS'Z'
+   *
+   * @param date
+   * @return the formatted date, readable by {@link #fromISODateString(String)}
+   */
   public static String toISODateString(Date date) {
     SimpleDateFormat isoDateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
+    // the 'Z' suffix means UTC, so format in UTC and not in the JVM default time zone
+    isoDateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
     return isoDateFormat.format(date);
   }
 

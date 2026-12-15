@@ -40,6 +40,32 @@ public class DateUtilsTest {
   }
 
   @Test
+  void toISODateStringIsUtcWhateverTheDefaultTimeZone() {
+    TimeZone defaultTimeZone = TimeZone.getDefault();
+    try {
+      TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"));
+
+      assertThat(DateUtils.toISODateString(new Date(1465560971717L)))
+          .isEqualTo("2016-06-10T12:16:11.717Z");
+    } finally {
+      TimeZone.setDefault(defaultTimeZone);
+    }
+  }
+
+  @Test
+  void toISODateStringRoundTripsThroughFromISODateString() throws Exception {
+    TimeZone defaultTimeZone = TimeZone.getDefault();
+    try {
+      TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+      Date date = new Date(1465560971717L);
+
+      assertThat(DateUtils.fromISODateString(DateUtils.toISODateString(date))).isEqualTo(date);
+    } finally {
+      TimeZone.setDefault(defaultTimeZone);
+    }
+  }
+
+  @Test
   void fromRFC3339DateString() throws Exception {
     String input = "2018-01-15 12:16:11";
     Date expectedOutput = rfc3339DateFormat.parse("2018-01-15 12:16:11");
