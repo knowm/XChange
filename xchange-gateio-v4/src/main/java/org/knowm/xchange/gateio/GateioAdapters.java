@@ -131,9 +131,10 @@ public class GateioAdapters {
   }
 
   /**
-   * Maps a raw Gate.io spot pair {@code trade_status} to an {@link InstrumentStatus}. An untradable
-   * pair is a pending listing when it is of the {@code premarket} type, otherwise the pair has been
-   * halted.
+   * Maps a raw Gate.io spot pair {@code trade_status} to an {@link InstrumentStatus}. A {@code
+   * sellable} pair is in the pre-delisting window where buys are disabled and users can still exit,
+   * so it maps to {@link InstrumentStatus#DELISTING}. An untradable pair is a pending listing when
+   * it is of the {@code premarket} type, otherwise the pair has been halted.
    *
    * @param raw the raw trade_status string from the exchange, may be null
    * @param type the pair type ({@code normal} or {@code premarket}), may be null
@@ -147,8 +148,9 @@ public class GateioAdapters {
     switch (raw) {
       case "tradable":
       case "buyable":
-      case "sellable":
         return InstrumentStatus.TRADING;
+      case "sellable":
+        return InstrumentStatus.DELISTING;
       case "untradable":
         return "premarket".equals(type)
             ? InstrumentStatus.PENDING_LISTING

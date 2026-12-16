@@ -450,7 +450,8 @@ class GateioAdaptersTest {
 
     InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
 
-    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+    // sellable is the pre-delisting window: buys are disabled and users can still exit
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTING);
     assertThat(metaData.getMaximumAmount()).isEqualByComparingTo(new BigDecimal("1000"));
     assertThat(metaData.getCounterMaximumAmount()).isEqualByComparingTo(new BigDecimal("5000000"));
     assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochSecond(1608782400L));
