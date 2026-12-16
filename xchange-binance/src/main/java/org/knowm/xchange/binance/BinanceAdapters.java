@@ -59,12 +59,13 @@ public class BinanceAdapters {
   private static final long NO_DELIVERY_DATE_SENTINEL = 4133404800000L;
 
   /**
-   * Contract types the futures metadata adapter skips for now: dated contracts (quarters) share the
-   * same {@link FuturesContract} key as their perpetual and need a prompt derived from the delivery
-   * date; TradFi perpetual contracts need their own instrument shape.
+   * Contract types the futures metadata adapter accepts. Every futures symbol is keyed as a
+   * perpetual contract, so only perpetual contract types can be mapped honestly; dated contracts
+   * share the same {@link FuturesContract} key as their perpetual and need a prompt derived from
+   * the delivery date, and TradFi perpetual contracts need their own instrument shape.
    */
-  private static final Set<String> EXCLUDED_CONTRACT_TYPES =
-      Set.of("TRADIFI_PERPETUAL", "CURRENT_QUARTER", "NEXT_QUARTER");
+  private static final Set<String> PERPETUAL_CONTRACT_TYPES =
+      Set.of("PERPETUAL", "PERPETUAL_DELIVERING");
 
   private BinanceAdapters() {}
 
@@ -516,7 +517,7 @@ public class BinanceAdapters {
 
     for (Symbol futureSymbol : futureSymbols) {
       String contractType = futureSymbol.getContractType();
-      if (contractType != null && EXCLUDED_CONTRACT_TYPES.contains(contractType)) {
+      if (contractType == null || !PERPETUAL_CONTRACT_TYPES.contains(contractType)) {
         continue;
       }
       if (!ObjectUtils.allNotNull(
@@ -527,8 +528,8 @@ public class BinanceAdapters {
         continue;
       }
 
-      // Every listed contract is exposed whatever its status, only the excluded contract types
-      // above and incomplete symbol entries are skipped
+      // Every perpetual contract is exposed whatever its status, only non-perpetual contract types
+      // and incomplete symbol entries are skipped
       int pairPrecision = 8;
       int amountPrecision = 8;
 
@@ -746,9 +747,9 @@ public class BinanceAdapters {
 
   /**
    * Maps a raw Binance symbol status to an {@link InstrumentStatus}. The same table applies to spot
-   * and futures. For spot, {@code BREAK} is the status Binance leaves behind on permanently
-   * delisted legacy pairs, so it maps to {@link InstrumentStatus#DELISTED}; {@code HALT} and {@code
-   * END_OF_DAY} are the temporary interruptions.
+   * and futures. {@code BREAK} maps to {@link InstrumentStatus#HALTED} because Binance uses it both
+   * for permanently delisted legacy pairs and for temporary trading breaks such as maintenance;
+   * {@code CLOSE} is the delisted state.
    *
    * @param raw the raw status string from the exchange, may be null
    * @return the mapped status, null when the exchange reports no status, or {@link
@@ -765,6 +766,7 @@ public class BinanceAdapters {
       case "END_OF_DAY":
       case "POST_TRADING":
       case "AUCTION_MATCH":
+      case "BREAK":
         return InstrumentStatus.HALTED;
       case "PENDING_TRADING":
       case "PRE_TRADING":
@@ -777,7 +779,6 @@ public class BinanceAdapters {
       case "DELIVERING":
       case "DELIVERED":
         return InstrumentStatus.EXPIRED;
-      case "BREAK":
       case "CLOSE":
         return InstrumentStatus.DELISTED;
       default:

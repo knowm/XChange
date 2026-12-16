@@ -223,7 +223,7 @@ class BinanceAdaptersTest {
         .isEqualTo(InstrumentStatus.DELISTING);
     assertThat(BinanceAdapters.mapBinanceStatus("HALT")).isEqualTo(InstrumentStatus.HALTED);
     assertThat(BinanceAdapters.mapBinanceStatus("END_OF_DAY")).isEqualTo(InstrumentStatus.HALTED);
-    assertThat(BinanceAdapters.mapBinanceStatus("BREAK")).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(BinanceAdapters.mapBinanceStatus("BREAK")).isEqualTo(InstrumentStatus.HALTED);
     assertThat(BinanceAdapters.mapBinanceStatus("PRE_TRADING"))
         .isEqualTo(InstrumentStatus.PENDING_LISTING);
     assertThat(BinanceAdapters.mapBinanceStatus("POST_TRADING")).isEqualTo(InstrumentStatus.HALTED);
@@ -245,7 +245,7 @@ class BinanceAdaptersTest {
   }
 
   @Test
-  void adaptExchangeMetaDataIncludesBreakSymbolAsDelisted() {
+  void adaptExchangeMetaDataIncludesBreakSymbolAsHalted() {
 
     Symbol symbol = new Symbol();
     symbol.setSymbol("NEOBTC");
@@ -274,7 +274,7 @@ class BinanceAdaptersTest {
     InstrumentMetaData instrumentMetaData =
         metaData.getInstruments().get(new CurrencyPair("NEO/BTC"));
     assertThat(instrumentMetaData).isNotNull();
-    assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(instrumentMetaData.getStatus()).isEqualTo(InstrumentStatus.HALTED);
     assertThat(instrumentMetaData.getMinimumAmount()).isEqualByComparingTo("0.01");
     assertThat(instrumentMetaData.getMaximumAmount()).isEqualByComparingTo("100");
     assertThat(instrumentMetaData.getAmountStepSize()).isEqualByComparingTo("0.01");
@@ -472,6 +472,17 @@ class BinanceAdaptersTest {
     perpetual.setOrderTypes(new String[] {"LIMIT", "MARKET"});
     perpetual.setFilters(new Filter[0]);
 
+    Symbol perpetualDelivering = new Symbol();
+    perpetualDelivering.setSymbol("ETHUSDT");
+    perpetualDelivering.setBaseAsset("ETH");
+    perpetualDelivering.setQuoteAsset("USDT");
+    perpetualDelivering.setStatus("SETTLING");
+    perpetualDelivering.setContractType("PERPETUAL_DELIVERING");
+    perpetualDelivering.setOnboardDate(1596744800000L);
+    perpetualDelivering.setDeliveryDate(1738306800000L);
+    perpetualDelivering.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    perpetualDelivering.setFilters(new Filter[0]);
+
     Symbol tradfi = new Symbol();
     tradfi.setSymbol("XAUUSDT");
     tradfi.setBaseAsset("XAU");
@@ -483,37 +494,85 @@ class BinanceAdaptersTest {
     tradfi.setOrderTypes(new String[] {"LIMIT", "MARKET"});
     tradfi.setFilters(new Filter[0]);
 
+    Symbol monthly = new Symbol();
+    monthly.setSymbol("BTCUSD_260130");
+    monthly.setBaseAsset("BTC");
+    monthly.setQuoteAsset("USD");
+    monthly.setStatus("TRADING");
+    monthly.setContractType("CURRENT_MONTH");
+    monthly.setOnboardDate(1596744800000L);
+    monthly.setDeliveryDate(1769731200000L);
+    monthly.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    monthly.setFilters(new Filter[0]);
+
+    Symbol nextMonth = new Symbol();
+    nextMonth.setSymbol("BTCUSD_260227");
+    nextMonth.setBaseAsset("BTC");
+    nextMonth.setQuoteAsset("USD");
+    nextMonth.setStatus("TRADING");
+    nextMonth.setContractType("NEXT_MONTH");
+    nextMonth.setOnboardDate(1596744800000L);
+    nextMonth.setDeliveryDate(1772150400000L);
+    nextMonth.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    nextMonth.setFilters(new Filter[0]);
+
     Symbol quarterly = new Symbol();
     quarterly.setSymbol("BTCUSDT_261225");
     quarterly.setBaseAsset("BTC");
     quarterly.setQuoteAsset("USDT");
-    quarterly.setStatus("TRADING");
+    quarterly.setStatus("CLOSE");
     quarterly.setContractType("CURRENT_QUARTER");
     quarterly.setOnboardDate(1596744800000L);
     quarterly.setDeliveryDate(1798185600000L);
     quarterly.setOrderTypes(new String[] {"LIMIT", "MARKET"});
     quarterly.setFilters(new Filter[0]);
 
+    Symbol nextQuarter = new Symbol();
+    nextQuarter.setSymbol("BTCUSDT_270326");
+    nextQuarter.setBaseAsset("BTC");
+    nextQuarter.setQuoteAsset("USDT");
+    nextQuarter.setStatus("TRADING");
+    nextQuarter.setContractType("NEXT_QUARTER");
+    nextQuarter.setOnboardDate(1596744800000L);
+    nextQuarter.setDeliveryDate(1806019200000L);
+    nextQuarter.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    nextQuarter.setFilters(new Filter[0]);
+
     BinanceExchangeInfo exchangeInfo =
-        BinanceExchangeInfo.builder().symbols(Arrays.asList(perpetual, tradfi, quarterly)).build();
+        BinanceExchangeInfo.builder()
+            .symbols(
+                Arrays.asList(
+                    perpetual,
+                    perpetualDelivering,
+                    tradfi,
+                    monthly,
+                    nextMonth,
+                    quarterly,
+                    nextQuarter))
+            .build();
     ExchangeMetaData metaData =
         new ExchangeMetaData(new HashMap<>(), new HashMap<>(), null, null, true);
     BinanceAdapters.adaptFutureExchangeMetaData(metaData, exchangeInfo);
 
-    assertThat(metaData.getInstruments())
-        .containsOnlyKeys(new FuturesContract(new CurrencyPair("BTC/USDT"), "PERP"));
-    assertThat(metaData.getInstruments().values())
-        .allSatisfy(meta -> assertThat(meta.getStatus()).isEqualTo(InstrumentStatus.TRADING));
+    Instrument btcPerp = new FuturesContract(new CurrencyPair("BTC/USDT"), "PERP");
+    Instrument ethPerp = new FuturesContract(new CurrencyPair("ETH/USDT"), "PERP");
+    assertThat(metaData.getInstruments()).containsOnlyKeys(btcPerp, ethPerp);
+    assertThat(metaData.getInstruments().get(btcPerp).getStatus())
+        .isEqualTo(InstrumentStatus.TRADING);
+    assertThat(metaData.getInstruments().get(btcPerp).getExpirationDate()).isNull();
+    assertThat(metaData.getInstruments().get(ethPerp).getStatus())
+        .isEqualTo(InstrumentStatus.DELISTING);
     assertThat(metaData.getCurrencies()).isEmpty();
   }
 
   @Test
-  void adaptFutureExchangeMetaDataKeepsSymbolWithoutStatusOrContractType() {
+  void adaptFutureExchangeMetaDataKeepsSymbolWithoutStatus() {
 
     Symbol symbol = new Symbol();
     symbol.setSymbol("BTCUSD_PERP");
     symbol.setBaseAsset("BTC");
     symbol.setQuoteAsset("USD");
+    symbol.setContractType("PERPETUAL");
     symbol.setOnboardDate(1596744800000L);
     symbol.setDeliveryDate(4133404800000L);
     symbol.setOrderTypes(new String[] {"LIMIT", "MARKET"});
@@ -529,6 +588,47 @@ class BinanceAdaptersTest {
     InstrumentMetaData instrumentMetaData = metaData.getInstruments().get(instrument);
     assertThat(instrumentMetaData).isNotNull();
     assertThat(instrumentMetaData.getStatus()).isNull();
+  }
+
+  @Test
+  void adaptFutureExchangeMetaDataSkipsSymbolWithMissingOrEmptyContractType() {
+
+    Symbol valid = new Symbol();
+    valid.setSymbol("BTCUSDT");
+    valid.setBaseAsset("BTC");
+    valid.setQuoteAsset("USDT");
+    valid.setStatus("TRADING");
+    valid.setContractType("PERPETUAL");
+    valid.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    valid.setFilters(new Filter[0]);
+
+    Symbol withoutContractType = new Symbol();
+    withoutContractType.setSymbol("ETHUSDT");
+    withoutContractType.setBaseAsset("ETH");
+    withoutContractType.setQuoteAsset("USDT");
+    withoutContractType.setStatus("TRADING");
+    withoutContractType.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    withoutContractType.setFilters(new Filter[0]);
+
+    Symbol emptyContractType = new Symbol();
+    emptyContractType.setSymbol("LTCUSDT");
+    emptyContractType.setBaseAsset("LTC");
+    emptyContractType.setQuoteAsset("USDT");
+    emptyContractType.setStatus("TRADING");
+    emptyContractType.setContractType("");
+    emptyContractType.setOrderTypes(new String[] {"LIMIT", "MARKET"});
+    emptyContractType.setFilters(new Filter[0]);
+
+    BinanceExchangeInfo exchangeInfo =
+        BinanceExchangeInfo.builder()
+            .symbols(Arrays.asList(valid, withoutContractType, emptyContractType))
+            .build();
+    ExchangeMetaData metaData =
+        new ExchangeMetaData(new HashMap<>(), new HashMap<>(), null, null, true);
+    BinanceAdapters.adaptFutureExchangeMetaData(metaData, exchangeInfo);
+
+    assertThat(metaData.getInstruments())
+        .containsOnlyKeys(new FuturesContract(new CurrencyPair("BTC/USDT"), "PERP"));
   }
 
   // Binance reports "m": true when the buyer was the maker, i.e. the taker (aggressor) sold. Public
