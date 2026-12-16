@@ -10,6 +10,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import org.apache.commons.lang3.ObjectUtils;
 import org.knowm.xchange.binance.dto.account.AssetDetail;
 import org.knowm.xchange.binance.dto.account.BinanceAccountInformation;
 import org.knowm.xchange.binance.dto.account.futures.BinanceFutureAccountInformation;
@@ -40,6 +41,7 @@ import org.knowm.xchange.dto.marketdata.*;
 import org.knowm.xchange.dto.meta.CurrencyMetaData;
 import org.knowm.xchange.dto.meta.ExchangeMetaData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
 import org.knowm.xchange.dto.meta.WalletHealth;
 import org.knowm.xchange.dto.trade.*;
 import org.knowm.xchange.instrument.Instrument;
@@ -49,6 +51,21 @@ public class BinanceAdapters {
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
   private static final Map<String, CurrencyPair> SYMBOL_TO_CURRENCY_PAIR = new HashMap<>();
+
+  /**
+   * Binance returns this delivery date (2100-01-01T00:00:00Z) for contracts that have no delivery
+   * date, e.g. perpetual futures.
+   */
+  private static final long NO_DELIVERY_DATE_SENTINEL = 4133404800000L;
+
+  /**
+   * Contract types the futures metadata adapter accepts. Every futures symbol is keyed as a
+   * perpetual contract, so only perpetual contract types can be mapped honestly; dated contracts
+   * share the same {@link FuturesContract} key as their perpetual and need a prompt derived from
+   * the delivery date, and TradFi perpetual contracts need their own instrument shape.
+   */
+  private static final Set<String> PERPETUAL_CONTRACT_TYPES =
+      Set.of("PERPETUAL", "PERPETUAL_DELIVERING");
 
   private BinanceAdapters() {}
 
@@ -499,86 +516,114 @@ public class BinanceAdapters {
     List<Symbol> futureSymbols = binanceExchangeInfo.getSymbols();
 
     for (Symbol futureSymbol : futureSymbols) {
-      if (futureSymbol.getStatus().equals("TRADING")) { // Symbols which are trading
-        if (futureSymbol
-            .getContractType()
-            .equals("PERPETUAL")) { // leave only perpetual contractType for now
-          int pairPrecision = 8;
-          int amountPrecision = 8;
+      String contractType = futureSymbol.getContractType();
+      if (contractType == null || !PERPETUAL_CONTRACT_TYPES.contains(contractType)) {
+        continue;
+      }
+      if (!ObjectUtils.allNotNull(
+          futureSymbol.getBaseAsset(),
+          futureSymbol.getQuoteAsset(),
+          futureSymbol.getFilters(),
+          futureSymbol.getOrderTypes())) {
+        continue;
+      }
 
-          BigDecimal minQty = null;
-          BigDecimal maxQty = null;
-          BigDecimal stepSize = null;
+      // Every perpetual contract is exposed whatever its status, only non-perpetual contract types
+      // and incomplete symbol entries are skipped
+      int pairPrecision = 8;
+      int amountPrecision = 8;
 
-          BigDecimal priceStepSize = null;
+      BigDecimal minQty = null;
+      BigDecimal maxQty = null;
+      BigDecimal stepSize = null;
 
-          BigDecimal counterMinQty = null;
-          BigDecimal counterMaxQty = null;
-          BigDecimal counterMaxQtyFallback = null;
+      BigDecimal priceStepSize = null;
 
-          Instrument currentCurrencyPair =
-              new FuturesContract(
-                  new CurrencyPair(
-                      futureSymbol.getBaseAsset() + "/" + futureSymbol.getQuoteAsset()),
-                  "PERP");
+      BigDecimal counterMinQty = null;
+      BigDecimal counterMaxQty = null;
+      BigDecimal counterMaxQtyFallback = null;
 
-          for (Filter filter : futureSymbol.getFilters()) {
-            switch (filter.getFilterType()) {
-              case "PRICE_FILTER":
-                priceStepSize = new BigDecimal(filter.getTickSize()).stripTrailingZeros();
-                pairPrecision = Math.min(pairPrecision, numberOfDecimals(filter.getTickSize()));
-                // why was here maxPrice as maxQty? used as fallback, but...
-                counterMaxQtyFallback = new BigDecimal(filter.getMaxPrice()).stripTrailingZeros();
-                break;
-              case "LOT_SIZE":
-                amountPrecision = Math.min(amountPrecision, numberOfDecimals(filter.getStepSize()));
-                minQty = new BigDecimal(filter.getMinQty()).stripTrailingZeros();
-                maxQty = new BigDecimal(filter.getMaxQty()).stripTrailingZeros();
-                stepSize = new BigDecimal(filter.getStepSize()).stripTrailingZeros();
-                break;
-              // FUTURES
-              case "MIN_NOTIONAL":
-                counterMinQty =
-                    (filter.getNotional() != null)
-                        ? new BigDecimal(filter.getNotional()).stripTrailingZeros()
-                        : null;
-                break;
-              // SPOT
-              case "NOTIONAL":
-                counterMinQty =
-                    (filter.getMinNotional() != null)
-                        ? new BigDecimal(filter.getMinNotional()).stripTrailingZeros()
-                        : null;
-                counterMaxQty =
-                    (filter.getMaxNotional() != null)
-                        ? new BigDecimal(filter.getMaxNotional()).stripTrailingZeros()
-                        : null;
-                break;
-            }
-          }
+      Instrument currentCurrencyPair =
+          new FuturesContract(
+              new CurrencyPair(futureSymbol.getBaseAsset() + "/" + futureSymbol.getQuoteAsset()),
+              "PERP");
 
-          if (counterMaxQty == null) {
-            counterMaxQty = counterMaxQtyFallback;
-          }
-
-          exchangeMetaData
-              .getInstruments()
-              .put(
-                  currentCurrencyPair,
-                  InstrumentMetaData.builder()
-                      .minimumAmount(minQty)
-                      .maximumAmount(maxQty)
-                      .counterMinimumAmount(counterMinQty)
-                      .counterMaximumAmount(counterMaxQty)
-                      .volumeScale(amountPrecision)
-                      .priceScale(pairPrecision)
-                      .priceStepSize(priceStepSize)
-                      .amountStepSize(stepSize)
-                      .marketOrderEnabled(
-                          Arrays.asList(futureSymbol.getOrderTypes()).contains("MARKET"))
-                      .build());
+      for (Filter filter : futureSymbol.getFilters()) {
+        switch (filter.getFilterType()) {
+          case "PRICE_FILTER":
+            priceStepSize = new BigDecimal(filter.getTickSize()).stripTrailingZeros();
+            pairPrecision = Math.min(pairPrecision, numberOfDecimals(filter.getTickSize()));
+            // why was here maxPrice as maxQty? used as fallback, but...
+            counterMaxQtyFallback = new BigDecimal(filter.getMaxPrice()).stripTrailingZeros();
+            break;
+          case "LOT_SIZE":
+            amountPrecision = Math.min(amountPrecision, numberOfDecimals(filter.getStepSize()));
+            minQty = new BigDecimal(filter.getMinQty()).stripTrailingZeros();
+            maxQty = new BigDecimal(filter.getMaxQty()).stripTrailingZeros();
+            stepSize = new BigDecimal(filter.getStepSize()).stripTrailingZeros();
+            break;
+          // FUTURES
+          case "MIN_NOTIONAL":
+            counterMinQty =
+                (filter.getNotional() != null)
+                    ? new BigDecimal(filter.getNotional()).stripTrailingZeros()
+                    : null;
+            break;
+          // SPOT
+          case "NOTIONAL":
+            counterMinQty =
+                (filter.getMinNotional() != null)
+                    ? new BigDecimal(filter.getMinNotional()).stripTrailingZeros()
+                    : null;
+            counterMaxQty =
+                (filter.getMaxNotional() != null)
+                    ? new BigDecimal(filter.getMaxNotional()).stripTrailingZeros()
+                    : null;
+            break;
         }
       }
+
+      if (counterMaxQty == null) {
+        counterMaxQty = counterMaxQtyFallback;
+      }
+
+      InstrumentStatus status = mapBinanceStatus(futureSymbol.getStatus());
+      Instant listingDate =
+          futureSymbol.getOnboardDate() != null && futureSymbol.getOnboardDate() > 0
+              ? Instant.ofEpochMilli(futureSymbol.getOnboardDate())
+              : null;
+      Instant delistingDate = null;
+      Instant expirationDate = null;
+      Long deliveryDate = futureSymbol.getDeliveryDate();
+      if (deliveryDate != null && deliveryDate > 0 && deliveryDate != NO_DELIVERY_DATE_SENTINEL) {
+        if (status == InstrumentStatus.DELISTING || status == InstrumentStatus.DELISTED) {
+          // A closed contract's delivery date is the moment it stopped trading
+          delistingDate = Instant.ofEpochMilli(deliveryDate);
+        } else {
+          expirationDate = Instant.ofEpochMilli(deliveryDate);
+        }
+      }
+
+      exchangeMetaData
+          .getInstruments()
+          .put(
+              currentCurrencyPair,
+              InstrumentMetaData.builder()
+                  .minimumAmount(minQty)
+                  .maximumAmount(maxQty)
+                  .counterMinimumAmount(counterMinQty)
+                  .counterMaximumAmount(counterMaxQty)
+                  .volumeScale(amountPrecision)
+                  .priceScale(pairPrecision)
+                  .priceStepSize(priceStepSize)
+                  .amountStepSize(stepSize)
+                  .marketOrderEnabled(
+                      Arrays.asList(futureSymbol.getOrderTypes()).contains("MARKET"))
+                  .status(status)
+                  .listingDate(listingDate)
+                  .delistingDate(delistingDate)
+                  .expirationDate(expirationDate)
+                  .build());
     }
   }
 
@@ -591,93 +636,154 @@ public class BinanceAdapters {
     List<Symbol> symbols = binanceExchangeInfo.getSymbols();
 
     for (Symbol symbol : symbols) {
-      if (symbol.getStatus().equals("TRADING")) { // Symbols which are trading
-        int basePrecision = Integer.parseInt(symbol.getBaseAssetPrecision());
-        int counterPrecision = Integer.parseInt(symbol.getQuotePrecision());
-        int pairPrecision = 8;
-        int amountPrecision = 8;
-
-        BigDecimal minQty = null;
-        BigDecimal maxQty = null;
-        BigDecimal stepSize = null;
-
-        BigDecimal priceStepSize = null;
-
-        BigDecimal counterMinQty = null;
-        BigDecimal counterMaxQty = null;
-        BigDecimal counterMaxQtyFallback = null;
-
-        CurrencyPair currentCurrencyPair =
-            new CurrencyPair(symbol.getBaseAsset(), symbol.getQuoteAsset());
-
-        for (Filter filter : symbol.getFilters()) {
-          switch (filter.getFilterType()) {
-            case "PRICE_FILTER":
-              priceStepSize = new BigDecimal(filter.getTickSize()).stripTrailingZeros();
-              pairPrecision = Math.min(pairPrecision, numberOfDecimals(filter.getTickSize()));
-              // why was here maxPrice as maxQty? used as fallback, but...
-              counterMaxQtyFallback = new BigDecimal(filter.getMaxPrice()).stripTrailingZeros();
-              break;
-            case "LOT_SIZE":
-              amountPrecision = Math.min(amountPrecision, numberOfDecimals(filter.getStepSize()));
-              minQty = new BigDecimal(filter.getMinQty()).stripTrailingZeros();
-              maxQty = new BigDecimal(filter.getMaxQty()).stripTrailingZeros();
-              stepSize = new BigDecimal(filter.getStepSize()).stripTrailingZeros();
-              break;
-            // US Binance
-            case "MIN_NOTIONAL":
-              counterMinQty =
-                  (filter.getMinNotional() != null)
-                      ? new BigDecimal(filter.getMinNotional()).stripTrailingZeros()
-                      : null;
-              break;
-            // NOT US Binance
-            case "NOTIONAL":
-              counterMinQty =
-                  (filter.getMinNotional() != null)
-                      ? new BigDecimal(filter.getMinNotional()).stripTrailingZeros()
-                      : null;
-              counterMaxQty =
-                  (filter.getMaxNotional() != null)
-                      ? new BigDecimal(filter.getMaxNotional()).stripTrailingZeros()
-                      : null;
-              break;
-          }
-        }
-
-        if (counterMaxQty == null) {
-          counterMaxQty = counterMaxQtyFallback;
-        }
-
-        instruments.put(
-            currentCurrencyPair,
-            InstrumentMetaData.builder()
-                .tradingFee(BigDecimal.valueOf(0.1))
-                .minimumAmount(minQty)
-                .maximumAmount(maxQty)
-                .counterMinimumAmount(counterMinQty)
-                .counterMaximumAmount(counterMaxQty)
-                .volumeScale(amountPrecision)
-                .priceScale(pairPrecision)
-                .priceStepSize(priceStepSize)
-                .amountStepSize(stepSize)
-                .marketOrderEnabled(Arrays.asList(symbol.getOrderTypes()).contains("MARKET"))
-                .build());
-        Currency baseCurrency = currentCurrencyPair.getBase();
-        CurrencyMetaData baseCurrencyMetaData =
-            BinanceAdapters.adaptCurrencyMetaData(
-                currencies, baseCurrency, assetDetailMap, basePrecision);
-        currencies.put(baseCurrency, baseCurrencyMetaData);
-
-        Currency counterCurrency = currentCurrencyPair.getCounter();
-        CurrencyMetaData counterCurrencyMetaData =
-            BinanceAdapters.adaptCurrencyMetaData(
-                currencies, counterCurrency, assetDetailMap, counterPrecision);
-        currencies.put(counterCurrency, counterCurrencyMetaData);
+      if (!ObjectUtils.allNotNull(
+          symbol.getBaseAsset(),
+          symbol.getQuoteAsset(),
+          symbol.getBaseAssetPrecision(),
+          symbol.getQuotePrecision(),
+          symbol.getFilters(),
+          symbol.getOrderTypes())) {
+        continue;
       }
+
+      // Every listed symbol is exposed, whatever its status: consumers decide what they may trade
+      // by comparing InstrumentMetaData.status with InstrumentStatus.TRADING
+      CurrencyPair currentCurrencyPair =
+          new CurrencyPair(symbol.getBaseAsset(), symbol.getQuoteAsset());
+      instruments.put(currentCurrencyPair, toSpotInstrumentMetaData(symbol));
+
+      int basePrecision = Integer.parseInt(symbol.getBaseAssetPrecision());
+      int counterPrecision = Integer.parseInt(symbol.getQuotePrecision());
+      Currency baseCurrency = currentCurrencyPair.getBase();
+      CurrencyMetaData baseCurrencyMetaData =
+          BinanceAdapters.adaptCurrencyMetaData(
+              currencies, baseCurrency, assetDetailMap, basePrecision);
+      currencies.put(baseCurrency, baseCurrencyMetaData);
+
+      Currency counterCurrency = currentCurrencyPair.getCounter();
+      CurrencyMetaData counterCurrencyMetaData =
+          BinanceAdapters.adaptCurrencyMetaData(
+              currencies, counterCurrency, assetDetailMap, counterPrecision);
+      currencies.put(counterCurrency, counterCurrencyMetaData);
     }
 
     return new ExchangeMetaData(instruments, currencies, null, null, true);
+  }
+
+  /**
+   * Builds the {@link InstrumentMetaData} for one spot symbol from its filters and order types. The
+   * caller guarantees the identity and precision fields of the symbol are present.
+   *
+   * @param symbol the raw symbol from the exchange info
+   * @return the metadata for that symbol
+   */
+  private static InstrumentMetaData toSpotInstrumentMetaData(Symbol symbol) {
+    int pairPrecision = 8;
+    int amountPrecision = 8;
+
+    BigDecimal minQty = null;
+    BigDecimal maxQty = null;
+    BigDecimal stepSize = null;
+
+    BigDecimal priceStepSize = null;
+
+    BigDecimal counterMinQty = null;
+    BigDecimal counterMaxQty = null;
+    BigDecimal counterMaxQtyFallback = null;
+
+    for (Filter filter : symbol.getFilters()) {
+      switch (filter.getFilterType()) {
+        case "PRICE_FILTER":
+          priceStepSize = new BigDecimal(filter.getTickSize()).stripTrailingZeros();
+          pairPrecision = Math.min(pairPrecision, numberOfDecimals(filter.getTickSize()));
+          // why was here maxPrice as maxQty? used as fallback, but...
+          counterMaxQtyFallback = new BigDecimal(filter.getMaxPrice()).stripTrailingZeros();
+          break;
+        case "LOT_SIZE":
+          amountPrecision = Math.min(amountPrecision, numberOfDecimals(filter.getStepSize()));
+          minQty = new BigDecimal(filter.getMinQty()).stripTrailingZeros();
+          maxQty = new BigDecimal(filter.getMaxQty()).stripTrailingZeros();
+          stepSize = new BigDecimal(filter.getStepSize()).stripTrailingZeros();
+          break;
+        // US Binance
+        case "MIN_NOTIONAL":
+          counterMinQty =
+              (filter.getMinNotional() != null)
+                  ? new BigDecimal(filter.getMinNotional()).stripTrailingZeros()
+                  : null;
+          break;
+        // NOT US Binance
+        case "NOTIONAL":
+          counterMinQty =
+              (filter.getMinNotional() != null)
+                  ? new BigDecimal(filter.getMinNotional()).stripTrailingZeros()
+                  : null;
+          counterMaxQty =
+              (filter.getMaxNotional() != null)
+                  ? new BigDecimal(filter.getMaxNotional()).stripTrailingZeros()
+                  : null;
+          break;
+      }
+    }
+
+    if (counterMaxQty == null) {
+      counterMaxQty = counterMaxQtyFallback;
+    }
+
+    return InstrumentMetaData.builder()
+        .tradingFee(BigDecimal.valueOf(0.1))
+        .minimumAmount(minQty)
+        .maximumAmount(maxQty)
+        .counterMinimumAmount(counterMinQty)
+        .counterMaximumAmount(counterMaxQty)
+        .volumeScale(amountPrecision)
+        .priceScale(pairPrecision)
+        .priceStepSize(priceStepSize)
+        .amountStepSize(stepSize)
+        .marketOrderEnabled(Arrays.asList(symbol.getOrderTypes()).contains("MARKET"))
+        .status(mapBinanceStatus(symbol.getStatus()))
+        .build();
+  }
+
+  /**
+   * Maps a raw Binance symbol status to an {@link InstrumentStatus}. The same table applies to spot
+   * and futures. {@code BREAK} maps to {@link InstrumentStatus#HALTED} because Binance uses it both
+   * for permanently delisted legacy pairs and for temporary trading breaks such as maintenance;
+   * {@code CLOSE} is the delisted state.
+   *
+   * @param raw the raw status string from the exchange, may be null
+   * @return the mapped status, null when the exchange reports no status, or {@link
+   *     InstrumentStatus#UNKNOWN} for a reported but unmapped value
+   */
+  static InstrumentStatus mapBinanceStatus(String raw) {
+    if (raw == null) {
+      return null;
+    }
+    switch (raw) {
+      case "TRADING":
+        return InstrumentStatus.TRADING;
+      case "HALT":
+      case "END_OF_DAY":
+      case "POST_TRADING":
+      case "AUCTION_MATCH":
+      case "BREAK":
+        return InstrumentStatus.HALTED;
+      case "PENDING_TRADING":
+      case "PRE_TRADING":
+        return InstrumentStatus.PENDING_LISTING;
+      case "SETTLING":
+      case "PRE_SETTLE":
+      case "CANCEL_ONLY":
+        return InstrumentStatus.DELISTING;
+      case "PRE_DELIVERING":
+      case "DELIVERING":
+      case "DELIVERED":
+        return InstrumentStatus.EXPIRED;
+      case "CLOSE":
+        return InstrumentStatus.DELISTED;
+      default:
+        return InstrumentStatus.UNKNOWN;
+    }
   }
 
   private static int numberOfDecimals(String value) {
