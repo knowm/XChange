@@ -317,8 +317,10 @@ public class StopOrder extends Order implements Comparable<StopOrder> {
     if (this.getType() != stopOrder.getType()) {
       return this.getType() == OrderType.BID ? -1 : 1;
     }
-    if (this.getStopPrice().compareTo(stopOrder.getStopPrice()) != 0) {
-      return this.getType() == OrderType.BID ? -1 : 1;
+    int byStopPrice = this.getStopPrice().compareTo(stopOrder.getStopPrice());
+    if (byStopPrice != 0) {
+      // same order as LimitOrder: bids from the highest price down, asks from the lowest price up
+      return this.getType() == OrderType.BID ? -byStopPrice : byStopPrice;
     }
     return ObjectUtils.compare(this.getIntention(), stopOrder.getIntention());
   }
