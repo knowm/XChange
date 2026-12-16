@@ -556,7 +556,7 @@ public class OkexAdapters {
                 .priceStepSize(new BigDecimal(instrument.getTickSize()).stripTrailingZeros())
                 .tradingFeeCurrency(Objects.requireNonNull(pair).getCounter())
                 .marketOrderEnabled(true)
-                .status(mapOkexStatus(instrument.getState()))
+                .status(mapOkexStatus(instrument.getState(), expiresByContract))
                 .listingDate(parseOkexMillis(instrument.getListTime()))
                 .expirationDate(expiresByContract ? expiryTime : null)
                 .delistingDate(expiresByContract ? null : expiryTime)
@@ -591,10 +591,11 @@ public class OkexAdapters {
    * Maps a raw OKX instrument state to an {@link InstrumentStatus}.
    *
    * @param raw the raw state string from the exchange, may be null
+   * @param expiresByContract whether the instrument has a contractual expiry (futures or options)
    * @return the mapped status, {@link InstrumentStatus#UNKNOWN} for a reported but unmapped value,
    *     or null when the exchange reported no state at all
    */
-  static InstrumentStatus mapOkexStatus(String raw) {
+  static InstrumentStatus mapOkexStatus(String raw, boolean expiresByContract) {
     if (raw == null) {
       // An unreported status is deliberately left unset; UNKNOWN marks a reported value that this
       // mapping cannot interpret.
@@ -614,9 +615,7 @@ public class OkexAdapters {
       case "delisting":
         return InstrumentStatus.DELISTING;
       case "expired":
-        // Per spec, OKX "expired" maps to DELISTED; EXPIRED is reserved for the contract
-        // expiry states reported by other adapters.
-        return InstrumentStatus.DELISTED;
+        return expiresByContract ? InstrumentStatus.EXPIRED : InstrumentStatus.DELISTED;
       default:
         return InstrumentStatus.UNKNOWN;
     }

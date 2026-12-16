@@ -788,34 +788,57 @@ class OkexAdapterTest {
 
   @Test
   void mapUnknownReportedStateToUnknown() {
-    assertThat(OkexAdapters.mapOkexStatus("some_future_state")).isEqualTo(InstrumentStatus.UNKNOWN);
+    assertThat(OkexAdapters.mapOkexStatus("some_future_state", false))
+        .isEqualTo(InstrumentStatus.UNKNOWN);
+    assertThat(OkexAdapters.mapOkexStatus("some_future_state", true))
+        .isEqualTo(InstrumentStatus.UNKNOWN);
+  }
+
+  @Test
+  void mapExpiredStateDependsOnContractExpiry() {
+    assertThat(OkexAdapters.mapOkexStatus("expired", true)).isEqualTo(InstrumentStatus.EXPIRED);
+    assertThat(OkexAdapters.mapOkexStatus("expired", false)).isEqualTo(InstrumentStatus.DELISTED);
   }
 
   @Test
   void adaptExpiredStateMapsToDelisted() throws Exception {
     InstrumentMetaData md = adaptSingleInstrument("BTC-USDT", "SPOT", "expired", "", "");
     assertThat(md.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(md.getExpirationDate()).isNull();
+    assertThat(md.getDelistingDate()).isNull();
+  }
+
+  @Test
+  void adaptExpiredFuturesStateMapsToExpired() throws Exception {
+    InstrumentMetaData md =
+        adaptSingleInstrument(
+            "BTC-USDT-260327", "FUTURES", "expired", "1704067200000", "1798761600000");
+    assertThat(md.getStatus()).isEqualTo(InstrumentStatus.EXPIRED);
+    assertThat(md.getExpirationDate()).isEqualTo(Instant.ofEpochMilli(1798761600000L));
+    assertThat(md.getDelistingDate()).isNull();
   }
 
   static Stream<Arguments> okxStatusRows() {
     return Stream.of(
-        Arguments.of("live", InstrumentStatus.TRADING),
-        Arguments.of("post_only", InstrumentStatus.TRADING),
-        Arguments.of("suspend", InstrumentStatus.HALTED),
-        Arguments.of("rebase", InstrumentStatus.HALTED),
-        Arguments.of("preopen", InstrumentStatus.PENDING_LISTING),
-        Arguments.of("settling", InstrumentStatus.DELISTING),
-        Arguments.of("delivering", InstrumentStatus.DELISTING),
-        Arguments.of("delisting", InstrumentStatus.DELISTING),
-        Arguments.of("expired", InstrumentStatus.DELISTED),
-        Arguments.of("test", InstrumentStatus.UNKNOWN),
-        Arguments.of("some_future_state", InstrumentStatus.UNKNOWN));
+        Arguments.of("BTC-USDT", "SPOT", "live", InstrumentStatus.TRADING),
+        Arguments.of("BTC-USDT", "SPOT", "post_only", InstrumentStatus.TRADING),
+        Arguments.of("BTC-USDT", "SPOT", "suspend", InstrumentStatus.HALTED),
+        Arguments.of("BTC-USDT", "SPOT", "rebase", InstrumentStatus.HALTED),
+        Arguments.of("BTC-USDT", "SPOT", "preopen", InstrumentStatus.PENDING_LISTING),
+        Arguments.of("BTC-USDT", "SPOT", "settling", InstrumentStatus.DELISTING),
+        Arguments.of("BTC-USDT", "SPOT", "delivering", InstrumentStatus.DELISTING),
+        Arguments.of("BTC-USDT", "SPOT", "delisting", InstrumentStatus.DELISTING),
+        Arguments.of("BTC-USDT", "SPOT", "expired", InstrumentStatus.DELISTED),
+        Arguments.of("BTC-USDT-260327", "FUTURES", "expired", InstrumentStatus.EXPIRED),
+        Arguments.of("BTC-USDT", "SPOT", "test", InstrumentStatus.UNKNOWN),
+        Arguments.of("BTC-USDT", "SPOT", "some_future_state", InstrumentStatus.UNKNOWN));
   }
 
   @ParameterizedTest
   @MethodSource("okxStatusRows")
-  void mapAllOkxStatuses(String state, InstrumentStatus expected) throws Exception {
-    InstrumentMetaData md = adaptSingleInstrument("BTC-USDT", "SPOT", state, "", "");
+  void mapAllOkxStatuses(String instId, String instType, String state, InstrumentStatus expected)
+      throws Exception {
+    InstrumentMetaData md = adaptSingleInstrument(instId, instType, state, "", "");
     assertThat(md.getStatus()).isEqualTo(expected);
   }
 
@@ -841,8 +864,7 @@ class OkexAdapterTest {
             + "\"minSz\":\"\",\"lotSz\":\"\",\"tickSz\":\"\"}";
     OkexInstrument instrument = parseJsonInstrument(json);
 
-    ExchangeMetaData metaData =
-        OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null);
+    ExchangeMetaData metaData = OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null);
 
     assertThat(metaData.getInstruments()).isEmpty();
   }
