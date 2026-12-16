@@ -29,7 +29,7 @@ class GateioMarketDataServiceRawTest extends GateioExchangeWiremock {
   void getCurrencies_valid() throws Exception {
     List<GateioCurrencyInfo> actual = gateioMarketDataServiceRaw.getGateioCurrencyInfos();
 
-    assertThat(actual).hasSize(2);
+    assertThat(actual).hasSize(3);
 
     GateioCurrencyInfo actualBtc = actual.get(0);
 
@@ -154,6 +154,7 @@ class GateioMarketDataServiceRawTest extends GateioExchangeWiremock {
             .tradeStatus("untradable")
             .startOfSells(Instant.parse("2020-12-07T04:00:00.000Z"))
             .startOfBuys(Instant.parse("2023-12-22T05:00:00.000Z"))
+            .type("normal")
             .build();
 
     assertThat(details.get(3)).isEqualTo(expectedAce);

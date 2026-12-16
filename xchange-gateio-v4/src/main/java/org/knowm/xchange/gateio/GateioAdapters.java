@@ -23,6 +23,7 @@ import org.knowm.xchange.dto.marketdata.CandleStickData;
 import org.knowm.xchange.dto.marketdata.OrderBook;
 import org.knowm.xchange.dto.marketdata.Ticker;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.MarketOrder;
 import org.knowm.xchange.dto.trade.OrderHedgeMode;
@@ -98,14 +99,23 @@ public class GateioAdapters {
   public static InstrumentMetaData currencyPairToInstrumentMetaData(
       GateioCurrencyPairDetails gateioCurrencyPairDetails) {
     return InstrumentMetaData.builder()
-        .tradingFee(gateioCurrencyPairDetails.getFee())
+        .tradingFee(percentToFraction(gateioCurrencyPairDetails.getFee()))
         .minimumAmount(gateioCurrencyPairDetails.getMinAssetAmount())
         .counterMinimumAmount(gateioCurrencyPairDetails.getMinQuoteAmount())
+        .maximumAmount(gateioCurrencyPairDetails.getMaxAssetAmount())
+        .counterMaximumAmount(gateioCurrencyPairDetails.getMaxQuoteAmount())
         .volumeScale(gateioCurrencyPairDetails.getAssetScale())
         .priceScale(gateioCurrencyPairDetails.getQuoteScale())
         .amountStepSize(stepSizeFromScale(gateioCurrencyPairDetails.getAssetScale()))
         .priceStepSize(stepSizeFromScale(gateioCurrencyPairDetails.getQuoteScale()))
+        // Gate accepts spot market orders (type=market, tif=ioc); the market_order_size_max field
+        // is zero even for ordinary pairs, so it cannot be used as a capability flag
         .marketOrderEnabled(true)
+        .status(
+            mapSpotTradeStatus(
+                gateioCurrencyPairDetails.getTradeStatus(), gateioCurrencyPairDetails.getType()))
+        .listingDate(resolveSpotListingDate(gateioCurrencyPairDetails))
+        .delistingDate(nullUnlessEpoch(gateioCurrencyPairDetails.getDelistingTime()))
         .build();
   }
 
@@ -120,38 +130,173 @@ public class GateioAdapters {
     return scale == null ? null : BigDecimal.ONE.movePointLeft(scale);
   }
 
+  /**
+   * Maps a raw Gate.io spot pair {@code trade_status} to an {@link InstrumentStatus}. A {@code
+   * sellable} pair is in the pre-delisting window where buys are disabled and users can still exit,
+   * so it maps to {@link InstrumentStatus#DELISTING}. An untradable pair is a pending listing when
+   * it is of the {@code premarket} type, otherwise the pair has been halted.
+   *
+   * @param raw the raw trade_status string from the exchange, may be null
+   * @param type the pair type ({@code normal} or {@code premarket}), may be null
+   * @return the mapped status, null when the exchange reports no status, or {@link
+   *     InstrumentStatus#UNKNOWN} for a reported but unmapped value
+   */
+  static InstrumentStatus mapSpotTradeStatus(String raw, String type) {
+    if (raw == null) {
+      return null;
+    }
+    switch (raw) {
+      case "tradable":
+      case "buyable":
+        return InstrumentStatus.TRADING;
+      case "sellable":
+        return InstrumentStatus.DELISTING;
+      case "untradable":
+        return "premarket".equals(type)
+            ? InstrumentStatus.PENDING_LISTING
+            : InstrumentStatus.HALTED;
+      default:
+        return InstrumentStatus.UNKNOWN;
+    }
+  }
+
+  /**
+   * Converts a Gate.io percentage rate into the fraction {@link InstrumentMetaData#tradingFee}
+   * expects: the spot pair {@code fee} of {@code 0.2} is the 0,2% the {@code /spot/fee} endpoint
+   * reports as {@code 0.002}. Futures {@code taker_fee_rate} already arrives as a fraction and must
+   * not be converted.
+   *
+   * @param percent the rate in percent, may be null
+   * @return the rate as a fraction, or null when the exchange sent no value
+   */
+  private static BigDecimal percentToFraction(BigDecimal percent) {
+    return percent == null ? null : percent.movePointLeft(2);
+  }
+
+  /**
+   * Multiplies two contract size values, keeping the sentinel {@code null} when either side is
+   * absent instead of throwing on a delisted instrument with incomplete detail fields.
+   *
+   * @param amount the amount, may be null
+   * @param multiplier the quanto multiplier, may be null
+   * @return the product, or null when either value is missing
+   */
+  private static BigDecimal multiplyOrNull(BigDecimal amount, BigDecimal multiplier) {
+    return amount == null || multiplier == null
+        ? null
+        : amount.multiply(multiplier).stripTrailingZeros();
+  }
+
+  /**
+   * Maps a pair or contract date to null when absent or epoch zero: Gate reports {@code 0} in pair
+   * and contract details to mean "no date", which must never surface as a bogus 1970 timestamp.
+   *
+   * @param instant the parsed date, may be null
+   * @return the date, or null when the exchange sent a sentinel value
+   */
+  private static Instant nullUnlessEpoch(Instant instant) {
+    return instant == null || instant.toEpochMilli() <= 0 ? null : instant;
+  }
+
   public static InstrumentMetaData instrumentToInstrumentMetaData(
       GateioInstrumentDetails gateioInstrumentDetails) {
+    InstrumentStatus status =
+        mapFuturesStatus(
+            gateioInstrumentDetails.getStatus(),
+            Boolean.TRUE.equals(gateioInstrumentDetails.getInDelisting()));
+    // Delisted and inverse contracts can miss some of the numeric fields; a missing value must not
+    // abort the whole metadata load.
+    BigDecimal minimumAmount =
+        multiplyOrNull(
+            gateioInstrumentDetails.getOrderSizeMin(),
+            gateioInstrumentDetails.getQuantoMultiplier());
+    BigDecimal maximumAmount =
+        multiplyOrNull(
+            gateioInstrumentDetails.getOrderSizeMax(),
+            gateioInstrumentDetails.getQuantoMultiplier());
     return InstrumentMetaData.builder()
         .contractValue(gateioInstrumentDetails.getQuantoMultiplier())
         .tradingFee(gateioInstrumentDetails.getTakerFeeRate())
-        .minimumAmount(
-            gateioInstrumentDetails
-                .getOrderSizeMin()
-                .multiply(gateioInstrumentDetails.getQuantoMultiplier())
-                .stripTrailingZeros())
-        .maximumAmount(
-            gateioInstrumentDetails
-                .getOrderSizeMax()
-                .multiply(gateioInstrumentDetails.getQuantoMultiplier())
-                .stripTrailingZeros())
+        .minimumAmount(minimumAmount)
+        .maximumAmount(maximumAmount)
         .priceStepSize(gateioInstrumentDetails.getOrderPriceRound())
         // no data, so suggest that equals to order min size
-        .amountStepSize(
-            gateioInstrumentDetails
-                .getOrderSizeMin()
-                .multiply(gateioInstrumentDetails.getQuantoMultiplier())
-                .stripTrailingZeros())
-        .volumeScale(
-            numberOfDecimals(
-                gateioInstrumentDetails
-                    .getOrderSizeMin()
-                    .multiply(gateioInstrumentDetails.getQuantoMultiplier())
-                    .stripTrailingZeros()))
-        .priceScale(numberOfDecimals(gateioInstrumentDetails.getOrderPriceRound()))
-        .contractValue(gateioInstrumentDetails.getQuantoMultiplier())
+        .amountStepSize(minimumAmount)
+        .volumeScale(minimumAmount == null ? null : numberOfDecimals(minimumAmount))
+        .priceScale(
+            gateioInstrumentDetails.getOrderPriceRound() == null
+                ? null
+                : numberOfDecimals(gateioInstrumentDetails.getOrderPriceRound()))
+        // Gate accepts contract market orders (price=0, tif=ioc); market_order_size_max and
+        // market_order_max_stock are zero even for ordinary perpetuals, so they are no flag
         .marketOrderEnabled(true)
+        .status(status)
+        .listingDate(nullUnlessEpoch(gateioInstrumentDetails.getLaunchTime()))
+        .delistingDate(
+            nullUnlessEpoch(resolveFuturesDelistingDate(gateioInstrumentDetails, status)))
         .build();
+  }
+
+  /**
+   * Maps a raw Gate.io futures contract {@code status} to an {@link InstrumentStatus}. A contract
+   * that is still {@code trading} but flagged {@code in_delisting} is already being delisted.
+   *
+   * @param raw the raw status string from the exchange, may be null
+   * @param inDelisting whether the exchange flags the contract as in the delisting process
+   * @return the mapped status, null when the exchange reports no status, or {@link
+   *     InstrumentStatus#UNKNOWN} for a reported but unmapped value
+   */
+  static InstrumentStatus mapFuturesStatus(String raw, boolean inDelisting) {
+    if (raw == null) {
+      return null;
+    }
+    switch (raw) {
+      case "prelaunch":
+        return InstrumentStatus.PENDING_LISTING;
+      case "trading":
+        return inDelisting ? InstrumentStatus.DELISTING : InstrumentStatus.TRADING;
+      case "delisting":
+        return InstrumentStatus.DELISTING;
+      case "delisted":
+        return InstrumentStatus.DELISTED;
+      case "circuit_breaker":
+        return InstrumentStatus.HALTED;
+      default:
+        return InstrumentStatus.UNKNOWN;
+    }
+  }
+
+  /**
+   * Resolves the listing date of a spot pair: {@code sell_start} is filled for pairs that opened on
+   * the sell side, while pairs that opened on the buy side only report {@code buy_start}.
+   *
+   * @param details the raw pair details
+   * @return the listing instant, or null when the exchange reports neither
+   */
+  private static Instant resolveSpotListingDate(GateioCurrencyPairDetails details) {
+    Instant sells = nullUnlessEpoch(details.getStartOfSells());
+    return sells != null ? sells : nullUnlessEpoch(details.getStartOfBuys());
+  }
+
+  /**
+   * Resolves the delisting date of a futures contract. Gate reports {@code delisting_time} for
+   * contracts approaching or in delisting, but for an already-delisted contract it may be absent,
+   * or arrive as the epoch-zero sentinel that means "no date", while {@code delisted_time} is
+   * filled; only then does the resolved date fall back to {@code delisted_time}.
+   *
+   * @param details the raw contract details
+   * @param status the already-mapped instrument status
+   * @return the delisting instant, or null when the exchange reports none
+   */
+  private static Instant resolveFuturesDelistingDate(
+      GateioInstrumentDetails details, InstrumentStatus status) {
+    Instant scheduled = nullUnlessEpoch(details.getDelistingTime());
+    if (scheduled == null
+        && status == InstrumentStatus.DELISTED
+        && nullUnlessEpoch(details.getDelistedTime()) != null) {
+      return details.getDelistedTime();
+    }
+    return scheduled;
   }
 
   public static String toGateioInstrument(OrderStatus orderStatus) {

@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.Getter;
 import org.apache.commons.lang3.Validate;
@@ -137,7 +138,6 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     try {
       List<GateioCurrencyInfo> currencyInfos = getGateioCurrencyInfos();
       return currencyInfos.stream()
-          .filter(gateioCurrencyInfo -> !gateioCurrencyInfo.getDelisted())
           .map(GateioCurrencyInfo::getCurrency)
           .collect(Collectors.toList());
     } catch (GateioException e) {
@@ -163,6 +163,27 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
     return 3;
   }
 
+  /**
+   * Gate's {@code contract_type} values for the synthetic instruments it lists next to crypto
+   * perpetuals: tokenized stocks, indices, metals, forex and commodities. Live data reports every
+   * crypto contract with an empty {@code contract_type}, so anything not listed here stays.
+   */
+  private static final Set<String> SYNTHETIC_CONTRACT_TYPES =
+      Set.of("stocks", "indices", "metals", "forex", "commodities");
+
+  /**
+   * Tells whether the contract is a synthetic instrument outside the crypto scope of this module. A
+   * missing {@code contract_type} means a plain crypto contract, and {@link Set#contains} rejects
+   * null, so the value is checked first.
+   *
+   * @param details the raw contract details
+   * @return true when the contract is a tokenized stock, index, metal, forex or commodity
+   */
+  private static boolean isSyntheticContract(GateioInstrumentDetails details) {
+    return details.getContractType() != null
+        && SYNTHETIC_CONTRACT_TYPES.contains(details.getContractType());
+  }
+
   public List<CurrencyPair> getCurrencyPairs() throws IOException {
     try {
       List<GateioCurrencyPairDetails> metadata = getCurrencyPairDetails();
@@ -180,9 +201,12 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
       if (exchange.isFuturesEnabled()) {
         List<GateioInstrumentDetails> metadata = getInstrumentDetails();
         // the exchange may report one contract name under several statuses, prefer trading, then
-        // cancel_only, then prelaunch, otherwise keep the first entry
+        // cancel_only, then prelaunch, otherwise keep the first entry; synthetic contracts
+        // (tokenized stocks, indices, metals, forex, commodities) are outside the crypto scope
+        // of this module and are excluded
         Map<FuturesContract, GateioInstrumentDetails> contractsByName =
             metadata.stream()
+                .filter(details -> !isSyntheticContract(details))
                 .filter(f -> "direct".equals(f.getType()))
                 .collect(
                     Collectors.toMap(
@@ -197,6 +221,7 @@ public class GateioMarketDataService extends GateioMarketDataServiceRaw
         // for get funding stream need this data; include every contract that reports a funding
         // interval, not only the deduped live entries
         metadata.stream()
+            .filter(details -> !isSyntheticContract(details))
             .filter(f -> "direct".equals(f.getType()))
             .filter(f -> f.getFundingInterval() != null)
             .forEach(

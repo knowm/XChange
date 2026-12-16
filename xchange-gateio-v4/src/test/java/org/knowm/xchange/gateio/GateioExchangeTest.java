@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
 
 class GateioExchangeTest extends GateioExchangeWiremock {
 
@@ -13,7 +14,7 @@ class GateioExchangeTest extends GateioExchangeWiremock {
   void metadata_present() {
     InstrumentMetaData expected =
         InstrumentMetaData.builder()
-            .tradingFee(new BigDecimal("0.2"))
+            .tradingFee(new BigDecimal("0.002"))
             .minimumAmount(new BigDecimal("0.0001"))
             .counterMinimumAmount(BigDecimal.ONE)
             .volumeScale(4)
@@ -21,6 +22,7 @@ class GateioExchangeTest extends GateioExchangeWiremock {
             .amountStepSize(new BigDecimal("0.0001"))
             .priceStepSize(new BigDecimal("0.1"))
             .marketOrderEnabled(true)
+            .status(InstrumentStatus.TRADING)
             .build();
 
     InstrumentMetaData actual =

@@ -14,6 +14,7 @@ import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.marketdata.CandleStickData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
+import org.knowm.xchange.dto.meta.InstrumentStatus;
 import org.knowm.xchange.dto.trade.UserTrade;
 import org.knowm.xchange.gateio.dto.marketdata.GateioCurrencyPairDetails;
 import org.knowm.xchange.gateio.dto.marketdata.GateioFuturesCandlestick;
@@ -184,6 +185,14 @@ class GateioAdaptersTest {
       assertThat(metaData.getVolumeScale()).isEqualTo(4);
       assertThat(metaData.getPriceScale()).isEqualTo(1);
       assertThat(metaData.getContractValue()).isEqualByComparingTo(new BigDecimal("0.0001"));
+
+      // "trading" status overridden to DELISTING by in_delisting=true
+      assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTING);
+      // contract dates arrive as unix SECONDS from the live API, never as milliseconds
+      assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochSecond(1658408400L));
+      assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1704067200L));
+      assertThat(metaData.getExpirationDate()).isNull();
+      assertThat(metaData.isMarketOrderEnabled()).isTrue();
     }
   }
 
@@ -296,5 +305,292 @@ class GateioAdaptersTest {
 
     assertThat(userTrade.getFeeAmount()).isEqualByComparingTo(new BigDecimal("0.00294472"));
     assertThat(userTrade.getFeeCurrency()).isEqualTo(Currency.USDT);
+  }
+
+  @Test
+  void instrumentToInstrumentMetaData_circuitBreaker() {
+    GateioInstrumentDetails details =
+        GateioInstrumentDetails.builder()
+            .status("circuit_breaker")
+            .inDelisting(false)
+            .quantoMultiplier(new BigDecimal("0.0001"))
+            .takerFeeRate(new BigDecimal("0.00075"))
+            .orderSizeMin(BigDecimal.ONE)
+            .orderSizeMax(BigDecimal.TEN)
+            .orderPriceRound(new BigDecimal("0.1"))
+            .build();
+
+    InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.HALTED);
+  }
+
+  @Test
+  void instrumentToInstrumentMetaData_delisting() throws Exception {
+    String json = futuresJson("delisting", 1658408400L, 1796785200L, null);
+    GateioInstrumentDetails details =
+        ObjectMapperHelper.readValue(json, GateioInstrumentDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTING);
+  }
+
+  @Test
+  void instrumentToInstrumentMetaData_delistedFallsBackToDelistedTime() {
+    GateioInstrumentDetails details =
+        GateioInstrumentDetails.builder()
+            .status("delisted")
+            .inDelisting(false)
+            .quantoMultiplier(new BigDecimal("0.0001"))
+            .takerFeeRate(new BigDecimal("0.00075"))
+            .orderSizeMin(BigDecimal.ONE)
+            .orderSizeMax(BigDecimal.TEN)
+            .orderPriceRound(new BigDecimal("0.1"))
+            .delistedTime(Instant.ofEpochSecond(1704067200L))
+            .build();
+
+    InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1704067200L));
+  }
+
+  /**
+   * Gate reports {@code delisting_time: 0} for a contract with no scheduled delisting, so an
+   * already-delisted contract must still fall back to {@code delisted_time}.
+   */
+  @Test
+  void instrumentToInstrumentMetaData_delistedFallsBackWhenDelistingTimeIsZero() throws Exception {
+    String json = futuresJson("delisted", 1658408400L, 0L, 1796785200L);
+    GateioInstrumentDetails details =
+        ObjectMapperHelper.readValue(json, GateioInstrumentDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1796785200L));
+  }
+
+  /**
+   * Gate reports the contract lifecycle times as unix SECONDS, so an already-delisted contract must
+   * read its {@code delisted_time} back as seconds and never as a 1970 millisecond value.
+   */
+  @Test
+  void instrumentToInstrumentMetaData_readsContractTimesAsEpochSeconds() throws Exception {
+    String json = futuresJson("delisted", 1658408400L, null, 1796785200L);
+    GateioInstrumentDetails details =
+        ObjectMapperHelper.readValue(json, GateioInstrumentDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
+
+    assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochSecond(1658408400L));
+    assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1796785200L));
+  }
+
+  @Test
+  void instrumentToInstrumentMetaData_epochZeroDatesAreNull() throws Exception {
+    // Gate signals "no date" with epoch zero in contract details; it must not become a 1970
+    // timestamp
+    String json = futuresJson("delisted", 0L, 0L, 0L);
+    GateioInstrumentDetails details =
+        ObjectMapperHelper.readValue(json, GateioInstrumentDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.instrumentToInstrumentMetaData(details);
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(metaData.getListingDate()).isNull();
+    assertThat(metaData.getDelistingDate()).isNull();
+  }
+
+  /**
+   * Builds a contract payload with the fields {@code instrumentToInstrumentMetaData} relies on,
+   * plus the lifecycle times under test. A null timestamp leaves the property out of the JSON
+   * entirely.
+   */
+  private static String futuresJson(
+      String status, Long launchTime, Long delistingTime, Long delistedTime) {
+    StringBuilder json =
+        new StringBuilder()
+            .append('{')
+            .append("\"name\":\"BTC_USDT\",")
+            .append("\"quanto_multiplier\":\"0.0001\",")
+            .append("\"taker_fee_rate\":\"0.00075\",")
+            .append("\"order_size_min\":\"1\",")
+            .append("\"order_size_max\":\"10\",")
+            .append("\"order_price_round\":\"0.1\",")
+            .append("\"in_delisting\":false,")
+            .append("\"status\":\"")
+            .append(status)
+            .append('"');
+    if (launchTime != null) {
+      json.append(",\"launch_time\":").append(launchTime);
+    }
+    if (delistingTime != null) {
+      json.append(",\"delisting_time\":").append(delistingTime);
+    }
+    if (delistedTime != null) {
+      json.append(",\"delisted_time\":").append(delistedTime);
+    }
+    return json.append('}').toString();
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaData_sellable() throws Exception {
+    // delisting_time arrives as unix SECONDS from the live API
+    String json =
+        "{\"id\":\"BTC_USDT\",\"base\":\"BTC\",\"quote\":\"USDT\",\"fee\":\"0.2\","
+            + "\"min_base_amount\":\"0.0001\",\"min_quote_amount\":\"1\","
+            + "\"max_base_amount\":\"1000\",\"max_quote_amount\":\"5000000\","
+            + "\"amount_precision\":4,\"precision\":1,"
+            + "\"trade_status\":\"sellable\",\"sell_start\":1608782400,\"buy_start\":1608789600,"
+            + "\"delisting_time\":1796785200,\"type\":\"normal\",\"st_tag\":true}";
+    GateioCurrencyPairDetails details =
+        ObjectMapperHelper.readValue(json, GateioCurrencyPairDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    // sellable is the pre-delisting window: buys are disabled and users can still exit
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTING);
+    assertThat(metaData.getMaximumAmount()).isEqualByComparingTo(new BigDecimal("1000"));
+    assertThat(metaData.getCounterMaximumAmount()).isEqualByComparingTo(new BigDecimal("5000000"));
+    assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochSecond(1608782400L));
+    assertThat(metaData.getDelistingDate()).isEqualTo(Instant.ofEpochSecond(1796785200L));
+    assertThat(metaData.getExpirationDate()).isNull();
+    assertThat(metaData.isMarketOrderEnabled()).isTrue();
+  }
+
+  /**
+   * Gate reports the spot pair {@code fee} in percent: the same 0,2% the {@code /spot/fee} endpoint
+   * returns as {@code 0.002}. {@code tradingFee} is a fraction, so the value must be rescaled.
+   */
+  @Test
+  void currencyPairToInstrumentMetaData_spotFeeIsAPercentage() throws Exception {
+    String json =
+        "{\"id\":\"BTC_USDT\",\"base\":\"BTC\",\"quote\":\"USDT\",\"fee\":\"0.2\","
+            + "\"trade_status\":\"tradable\",\"type\":\"normal\"}";
+    GateioCurrencyPairDetails details =
+        ObjectMapperHelper.readValue(json, GateioCurrencyPairDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.getTradingFee()).isEqualByComparingTo(new BigDecimal("0.002"));
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaData_absentFeeStaysNull() {
+    InstrumentMetaData metaData =
+        GateioAdapters.currencyPairToInstrumentMetaData(
+            GateioCurrencyPairDetails.builder().tradeStatus("tradable").build());
+
+    assertThat(metaData.getTradingFee()).isNull();
+  }
+
+  /**
+   * Gate leaves {@code sell_start} at zero for pairs whose trading opened on the buy side, so the
+   * listing date falls back to {@code buy_start} instead of becoming null.
+   */
+  @Test
+  void currencyPairToInstrumentMetaData_listingDateFallsBackToBuyStart() throws Exception {
+    String json =
+        "{\"id\":\"BTC_USDT\",\"base\":\"BTC\",\"quote\":\"USDT\",\"fee\":\"0.2\","
+            + "\"trade_status\":\"tradable\",\"type\":\"normal\",\"sell_start\":0,"
+            + "\"buy_start\":1608789600}";
+    GateioCurrencyPairDetails details =
+        ObjectMapperHelper.readValue(json, GateioCurrencyPairDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.getListingDate()).isEqualTo(Instant.ofEpochSecond(1608789600L));
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaData_epochZeroDatesAreNull() throws Exception {
+    // Gate signals "no date" with epoch zero in pair details; it must not become a 1970 timestamp
+    String json =
+        "{\"id\":\"BTC_USDT\",\"base\":\"BTC\",\"quote\":\"USDT\",\"fee\":\"0.2\","
+            + "\"min_base_amount\":\"0.0001\",\"min_quote_amount\":\"1\","
+            + "\"amount_precision\":4,\"precision\":1,"
+            + "\"trade_status\":\"tradable\",\"sell_start\":0,\"buy_start\":0,"
+            + "\"delisting_time\":0,\"type\":\"normal\"}";
+    GateioCurrencyPairDetails details =
+        ObjectMapperHelper.readValue(json, GateioCurrencyPairDetails.class);
+
+    InstrumentMetaData metaData = GateioAdapters.currencyPairToInstrumentMetaData(details);
+
+    assertThat(metaData.getListingDate()).isNull();
+    assertThat(metaData.getDelistingDate()).isNull();
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaData_tradable() {
+    InstrumentMetaData metaData =
+        GateioAdapters.currencyPairToInstrumentMetaData(
+            GateioCurrencyPairDetails.builder().tradeStatus("tradable").type("normal").build());
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaData_buyable() {
+    InstrumentMetaData metaData =
+        GateioAdapters.currencyPairToInstrumentMetaData(
+            GateioCurrencyPairDetails.builder().tradeStatus("buyable").type("normal").build());
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaData_untradablePremarketIsPendingListing() {
+    InstrumentMetaData metaData =
+        GateioAdapters.currencyPairToInstrumentMetaData(
+            GateioCurrencyPairDetails.builder()
+                .tradeStatus("untradable")
+                .type("premarket")
+                .build());
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.PENDING_LISTING);
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaData_untradableNormalIsHalted() {
+    InstrumentMetaData metaData =
+        GateioAdapters.currencyPairToInstrumentMetaData(
+            GateioCurrencyPairDetails.builder().tradeStatus("untradable").type("normal").build());
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.HALTED);
+  }
+
+  @Test
+  void currencyPairToInstrumentMetaData_absentTradeStatusLeavesFieldUnset() {
+    InstrumentMetaData metaData =
+        GateioAdapters.currencyPairToInstrumentMetaData(
+            GateioCurrencyPairDetails.builder().build());
+
+    assertThat(metaData.getStatus()).isNull();
+  }
+
+  @Test
+  void mapSpotTradeStatusReportsUnknownForUnmappedValue() {
+    assertThat(GateioAdapters.mapSpotTradeStatus("mystery", "normal"))
+        .isEqualTo(InstrumentStatus.UNKNOWN);
+  }
+
+  @Test
+  void mapFuturesStatusReportsUnknownForUnmappedValue() {
+    assertThat(GateioAdapters.mapFuturesStatus("mystery", false))
+        .isEqualTo(InstrumentStatus.UNKNOWN);
+  }
+
+  @Test
+  void instrumentToInstrumentMetaDataToleratesMissingAmountFields() {
+    InstrumentMetaData metaData =
+        GateioAdapters.instrumentToInstrumentMetaData(
+            GateioInstrumentDetails.builder().status("delisted").build());
+
+    assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.DELISTED);
+    assertThat(metaData.getMinimumAmount()).isNull();
+    assertThat(metaData.getVolumeScale()).isNull();
+    assertThat(metaData.getPriceScale()).isNull();
   }
 }

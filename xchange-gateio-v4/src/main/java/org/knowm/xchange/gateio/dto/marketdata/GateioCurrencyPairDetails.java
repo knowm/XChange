@@ -32,6 +32,12 @@ public class GateioCurrencyPairDetails {
   @JsonProperty("min_quote_amount")
   BigDecimal minQuoteAmount;
 
+  @JsonProperty("max_base_amount")
+  BigDecimal maxAssetAmount;
+
+  @JsonProperty("max_quote_amount")
+  BigDecimal maxQuoteAmount;
+
   @JsonProperty("amount_precision")
   Integer assetScale;
 
@@ -48,4 +54,11 @@ public class GateioCurrencyPairDetails {
   @JsonProperty("buy_start")
   @JsonDeserialize(converter = DoubleSecondsToInstantConverter.class)
   Instant startOfBuys;
+
+  @JsonProperty("delisting_time")
+  @JsonDeserialize(converter = DoubleSecondsToInstantConverter.class)
+  Instant delistingTime;
+
+  @JsonProperty("type")
+  String type;
 }
