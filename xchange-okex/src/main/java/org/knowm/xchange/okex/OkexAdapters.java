@@ -525,6 +525,15 @@ public class OkexAdapters {
           && !pair.getCounter().equals(Currency.USDT)) {
         continue;
       }
+      if ("preopen".equals(instrument.getState())
+          && (StringUtils.isBlank(instrument.getMinSize())
+              || StringUtils.isBlank(instrument.getLotSize())
+              || StringUtils.isBlank(instrument.getTickSize()))) {
+        LOGGER.debug(
+            "Skipping preopen OKX instrument {} with empty minSz/lotSz/tickSz",
+            instrument.getInstrumentId());
+        continue;
+      }
       try {
         Instant expiryTime = parseOkexMillis(instrument.getExpiryTime());
         boolean expiresByContract =
@@ -562,7 +571,9 @@ public class OkexAdapters {
                 .delistingDate(expiresByContract ? null : expiryTime)
                 .build());
       } catch (RuntimeException e) {
-        // An instrument with incomplete numeric fields must not abort the whole metadata load.
+        // An instrument with incomplete numeric fields must not abort the whole metadata load; a
+        // preopen instrument with empty fields is handled quietly above, so this stays visible for
+        // live, suspended and delisting instruments.
         LOGGER.warn(
             "Skipping OKX instrument {} with incomplete metadata: {}",
             instrument.getInstrumentId(),

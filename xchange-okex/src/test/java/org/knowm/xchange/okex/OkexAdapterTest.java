@@ -869,6 +869,19 @@ class OkexAdapterTest {
     assertThat(metaData.getInstruments()).isEmpty();
   }
 
+  @Test
+  void preopenInstrumentWithEmptySizeFieldsIsSkippedWithoutWarning() throws Exception {
+    String json =
+        "{\"instId\":\"BTC-USDT\",\"instType\":\"SPOT\",\"state\":\"preopen\","
+            + "\"listTime\":\"1767225600000\",\"expTime\":\"\","
+            + "\"minSz\":\"\",\"lotSz\":\"\",\"tickSz\":\"\"}";
+    OkexInstrument instrument = parseJsonInstrument(json);
+
+    ExchangeMetaData metaData = OkexAdapters.adaptToExchangeMetaData(List.of(instrument), null);
+
+    assertThat(metaData.getInstruments()).isEmpty();
+  }
+
   private static InstrumentMetaData adaptSingleInstrument(OkexInstrument instrument)
       throws Exception {
     ExchangeMetaData exchangeMetaData =
