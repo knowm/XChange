@@ -179,6 +179,15 @@ public class BinanceStreamingMarketDataService implements StreamingMarketDataSer
     return rawFundingRate(instrument);
   }
 
+  /** Periodic refresh: a failure is logged and the previous map is kept until the next tick. */
+  void refreshFundingRateInfo() {
+    try {
+      updateFundingRateInfo();
+    } catch (Exception e) {
+      LOG.warn("Failed to refresh funding rate info, keeping the previous values", e);
+    }
+  }
+
   private void updateFundingRateInfo() {
     try {
       fundingRateInfoMap =
@@ -504,8 +513,7 @@ public class BinanceStreamingMarketDataService implements StreamingMarketDataSer
   }
 
   private void initFundingRateSubscription(Instrument instrument) {
-    fundingRateInfoSubscriptions.put(
-        instrument, triggerObservableBody(rawFundingRate(instrument)).share());
+    rawFundingRate(instrument);
   }
 
   private Observable<FundingRate> rawFundingRate(Instrument instrument) {
@@ -513,37 +521,43 @@ public class BinanceStreamingMarketDataService implements StreamingMarketDataSer
         && !service.getProductSubscription().getFundingRates().contains(instrument)) {
       throw new UpFrontSubscriptionRequiredException();
     }
+    try {
+      initFundingRateInfoUpdate();
+    } catch (Exception e) {
+      // not cached, so that a later subscription retries the initialisation
+      return Observable.error(e);
+    }
     return fundingRateInfoSubscriptions.computeIfAbsent(
         instrument, s -> triggerObservableBody(rawFundingRateStream(instrument)).share());
   }
 
-  private Observable<FundingRate> rawFundingRateStream(Instrument instrument) {
-    try {
-      // init update info for funding rate interval
-      synchronized (this) {
-        if (fundingRateInfoUpdate == null) {
-          long currentTimeMillis = System.currentTimeMillis();
-          long millisInHour = TimeUnit.HOURS.toMillis(1);
-          long nextHourMillis = ((currentTimeMillis / millisInHour) + 1) * millisInHour;
-          long delayToNextHour = nextHourMillis - currentTimeMillis;
-          // run every hour, 1 second after new hour, and 5 seconds after new hour for backup
-          fundingRateInfoUpdate =
-              Observable.interval(delayToNextHour + 1000, millisInHour, TimeUnit.MILLISECONDS)
-                  .flatMap(
-                      tick ->
-                          Observable.just(tick, tick)
-                              .delay(
-                                  i ->
-                                      Objects.equals(i, tick)
-                                          ? Observable.timer(0, TimeUnit.MILLISECONDS)
-                                          : Observable.timer(4000, TimeUnit.MILLISECONDS)))
-                  .subscribe(x -> updateFundingRateInfo());
-          updateFundingRateInfo();
-        }
+  private void initFundingRateInfoUpdate() {
+    // init update info for funding rate interval
+    synchronized (this) {
+      if (fundingRateInfoUpdate == null) {
+        // the first refresh must succeed before the hourly refresh is started
+        updateFundingRateInfo();
+        long currentTimeMillis = System.currentTimeMillis();
+        long millisInHour = TimeUnit.HOURS.toMillis(1);
+        long nextHourMillis = ((currentTimeMillis / millisInHour) + 1) * millisInHour;
+        long delayToNextHour = nextHourMillis - currentTimeMillis;
+        // run every hour, 1 second after new hour, and 5 seconds after new hour for backup
+        fundingRateInfoUpdate =
+            Observable.interval(delayToNextHour + 1000, millisInHour, TimeUnit.MILLISECONDS)
+                .flatMap(
+                    tick ->
+                        Observable.just(tick, tick)
+                            .delay(
+                                i ->
+                                    Objects.equals(i, tick)
+                                        ? Observable.timer(0, TimeUnit.MILLISECONDS)
+                                        : Observable.timer(4000, TimeUnit.MILLISECONDS)))
+                .subscribe(x -> refreshFundingRateInfo());
       }
-    } catch (Exception e) {
-      return Observable.error(e);
     }
+  }
+
+  private Observable<FundingRate> rawFundingRateStream(Instrument instrument) {
     try {
       return service
           .subscribeChannel(

@@ -2,11 +2,14 @@ package info.bitrich.xchangestream.binance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.reactivex.rxjava3.core.Observable;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -142,6 +145,56 @@ class BinanceStreamingMarketDataServiceTest {
   }
 
   @Test
+  void failedInitialFundingRateInfoIsRetriedBySubscriptions() throws Exception {
+    FuturesContract other = new FuturesContract(new CurrencyPair("OTHER", "USDT"), "PERP");
+    when(binanceMarketDataService.getBinanceFundingRateInfo())
+        .thenThrow(new IOException("429"))
+        .thenReturn(
+            List.of(
+                new BinanceFundingRateInfo("NEWUSDT", null, null, 4),
+                new BinanceFundingRateInfo("OTHERUSDT", null, null, 1)));
+    givenChannelMessages("newusdt@markPrice", markPriceMessage("NEWUSDT"));
+    givenChannelMessages("otherusdt@markPrice", markPriceMessage("OTHERUSDT"));
+
+    marketDataService.getFundingRate(UNMAPPED_CONTRACT).test().assertError(Throwable.class);
+
+    // another instrument retries the REST call instead of using the empty map
+    FundingRate otherRate = marketDataService.getFundingRate(other).blockingFirst();
+    assertThat(otherRate.getFundingRateInterval()).isEqualTo(FundingRateInterval.H1);
+    // the same instrument is not stuck on the error of the first attempt
+    FundingRate rate = marketDataService.getFundingRate(UNMAPPED_CONTRACT).blockingFirst();
+    assertThat(rate.getFundingRateInterval()).isEqualTo(FundingRateInterval.H4);
+    verify(binanceMarketDataService, times(2)).getBinanceFundingRateInfo();
+  }
+
+  @Test
+  void failedPeriodicFundingRateInfoRefreshKeepsLastMapAndLaterRefreshes() throws Exception {
+    FuturesContract other = new FuturesContract(new CurrencyPair("OTHER", "USDT"), "PERP");
+    FuturesContract third = new FuturesContract(new CurrencyPair("THIRD", "USDT"), "PERP");
+    when(binanceMarketDataService.getBinanceFundingRateInfo())
+        .thenReturn(
+            List.of(
+                new BinanceFundingRateInfo("NEWUSDT", null, null, 4),
+                new BinanceFundingRateInfo("OTHERUSDT", null, null, 1)))
+        .thenThrow(new IOException("timeout"))
+        .thenReturn(List.of(new BinanceFundingRateInfo("THIRDUSDT", null, null, 4)));
+    givenChannelMessages("newusdt@markPrice", markPriceMessage("NEWUSDT"));
+    givenChannelMessages("otherusdt@markPrice", markPriceMessage("OTHERUSDT"));
+    givenChannelMessages("thirdusdt@markPrice", markPriceMessage("THIRDUSDT"));
+    marketDataService.getFundingRate(UNMAPPED_CONTRACT).blockingFirst();
+
+    marketDataService.refreshFundingRateInfo();
+
+    FundingRate otherRate = marketDataService.getFundingRate(other).blockingFirst();
+    assertThat(otherRate.getFundingRateInterval()).isEqualTo(FundingRateInterval.H1);
+
+    marketDataService.refreshFundingRateInfo();
+
+    FundingRate thirdRate = marketDataService.getFundingRate(third).blockingFirst();
+    assertThat(thirdRate.getFundingRateInterval()).isEqualTo(FundingRateInterval.H4);
+  }
+
+  @Test
   void tradeOfUnmappedPair() throws Exception {
     givenChannelMessages("newusdt@trade", TRADE_MESSAGE);
 
@@ -185,6 +238,17 @@ class BinanceStreamingMarketDataServiceTest {
       boolean realtimeOrderBookTicker) {
     return new BinanceStreamingMarketDataService(
         streamingService, binanceMarketDataService, () -> {}, "", realtimeOrderBookTicker, 1000);
+  }
+
+  private static String markPriceMessage(String symbol) {
+    return "{\"stream\":\""
+        + symbol.toLowerCase()
+        + "@markPrice\",\"data\":"
+        + "{\"e\":\"markPriceUpdate\",\"E\":1562305380000,\"s\":\""
+        + symbol
+        + "\","
+        + "\"p\":\"1.5\",\"i\":\"1.49\",\"P\":\"1.48\",\"r\":\"0.0004\","
+        + "\"T\":1562306400000}}";
   }
 
   private void givenChannelMessages(String channel, String... messages) throws Exception {
