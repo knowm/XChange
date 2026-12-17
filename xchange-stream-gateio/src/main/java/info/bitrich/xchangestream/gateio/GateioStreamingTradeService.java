@@ -16,7 +16,6 @@ import info.bitrich.xchangestream.gateio.dto.request.userTradePayload.GateioWsOr
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioSingleOrderFuturesNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioSingleOrderSpotNotification;
 import info.bitrich.xchangestream.gateio.dto.response.usertrade.GateioSingleUserTradeNotification;
-import info.bitrich.xchangestream.gateio.dto.response.wsPlaceOrder.GateioErrorLabels;
 import info.bitrich.xchangestream.gateio.dto.response.wsPlaceOrder.GateioWsCancelOrder;
 import info.bitrich.xchangestream.service.netty.StreamingObjectMapperHelper;
 import io.github.resilience4j.rxjava3.ratelimiter.operator.RateLimiterOperator;
@@ -103,7 +102,7 @@ public class GateioStreamingTradeService implements StreamingTradeService {
   }
 
   @Override
-  public Single<Integer> placeLimitOrder(LimitOrder limitOrder, Object... args) {
+  public Single<String> placeLimitOrder(LimitOrder limitOrder, Object... args) {
     return placeOrder(limitOrder);
   }
 
@@ -115,11 +114,11 @@ public class GateioStreamingTradeService implements StreamingTradeService {
    * @return
    */
   @Override
-  public Single<Integer> placeMarketOrder(MarketOrder marketOrder, Object... args) {
+  public Single<String> placeMarketOrder(MarketOrder marketOrder, Object... args) {
     return placeOrder(marketOrder);
   }
 
-  private Single<Integer> placeOrder(Order order) {
+  private Single<String> placeOrder(Order order) {
     String reqId = IdGenerator.getInstance().requestIdTimeMicroseconds();
     Observable<JsonNode> observable;
     if (order.getInstrument() instanceof FuturesContract) {
@@ -149,9 +148,7 @@ public class GateioStreamingTradeService implements StreamingTradeService {
                         Observable.error(new TimeoutException("Socket timeout")))
                     .flatMap(
                         first -> {
-                          if (first != null
-                              && first.getHeader() != null
-                              && "200".equals(first.getHeader().getStatus())) {
+                          if (isSuccess(first)) {
                             return shared
                                 .take(1)
                                 .timeout(
@@ -160,39 +157,24 @@ public class GateioStreamingTradeService implements StreamingTradeService {
                                     Observable.error(new TimeoutException("Socket timeout")))
                                 .map(
                                     second -> {
-                                      if (second != null
-                                          && second.getHeader() != null
-                                          && "200".equals(second.getHeader().getStatus())) {
-                                        return 0;
-                                      } else {
-                                        assert second != null;
-                                        LOG.info(
-                                            "Error placing order: {}",
-                                            second.getData() != null
-                                                ? second.getData().getErrs()
-                                                : null);
-                                        String label =
-                                            (second.getData() != null
-                                                    && second.getData().getErrs() != null)
-                                                ? second.getData().getErrs().getLabel()
-                                                : null;
-                                        return label != null
-                                            ? GateioErrorLabels.convert(label)
-                                            : -1;
+                                      if (isSuccess(second)) {
+                                        return "0";
                                       }
+                                      LOG.info(
+                                          "Error placing order: {}",
+                                          second != null && second.getData() != null
+                                              ? second.getData().getErrs()
+                                              : null);
+                                      return gateioErrorResult(second);
                                     })
-                                .defaultIfEmpty(-1);
+                                .defaultIfEmpty("-1");
                           } else {
-                            assert first != null;
                             LOG.info(
                                 "Error placing order: {}",
-                                first.getData() != null ? first.getData().getErrs() : null);
-                            String label =
-                                (first.getData() != null && first.getData().getErrs() != null)
-                                    ? first.getData().getErrs().getLabel()
-                                    : null;
-                            return Observable.just(
-                                label != null ? GateioErrorLabels.convert(label) : -1);
+                                first != null && first.getData() != null
+                                    ? first.getData().getErrs()
+                                    : null);
+                            return Observable.just(gateioErrorResult(first));
                           }
                         }))
         .compose(
@@ -202,7 +184,7 @@ public class GateioStreamingTradeService implements StreamingTradeService {
   }
 
   @Override
-  public Single<Integer> cancelOrder(CancelOrderParams orderParams, Object... args) {
+  public Single<String> cancelOrder(CancelOrderParams orderParams, Object... args) {
     String reqId = IdGenerator.getInstance().requestIdTimeMicroseconds();
     try {
       String id = "";
@@ -226,7 +208,7 @@ public class GateioStreamingTradeService implements StreamingTradeService {
         String channel;
         if (instrument instanceof FuturesContract) channel = FUTURES_ORDER_CANCEL_CHANNEL;
         else channel = SPOT_ORDER_CANCEL_CHANNEL;
-        Observable<Integer> observable =
+        Observable<String> observable =
             userTradeStreamingService
                 .subscribeChannel(channel, reqId, instrument, id)
                 .flatMap(
@@ -236,13 +218,15 @@ public class GateioStreamingTradeService implements StreamingTradeService {
                           typeReference = new TypeReference<>() {};
                       GateioUserTradeWsResponse<GateioWsOrderPayload<GateioWsCancelOrder>>
                           response = mapper.treeToValue(node, typeReference);
-                      if (response != null && response.getHeader().getStatus().equals("200")) {
-                        return Observable.just(0);
+                      if (isSuccess(response)) {
+                        return Observable.just("0");
                       } else {
-                        assert response != null;
-                        LOG.info("Error cancel order: {}", response.getData().getErrs().getLabel());
-                        return Observable.just(
-                            GateioErrorLabels.convert(response.getData().getErrs().getLabel()));
+                        LOG.info(
+                            "Error cancel order: {}",
+                            response != null && response.getData() != null
+                                ? response.getData().getErrs()
+                                : null);
+                        return Observable.just(gateioErrorResult(response));
                       }
                     });
         return observable
@@ -275,11 +259,10 @@ public class GateioStreamingTradeService implements StreamingTradeService {
    *
    * @param order the order to amend, carrying the new price and/or the new total amount
    * @param args unused
-   * @return {@code 0} when the amendment was accepted, otherwise a code from {@link
-   *     GateioErrorLabels}
+   * @return {@code "0"} when the amendment was accepted, otherwise the exchange error code/text
    */
   @Override
-  public Single<Integer> changeOrder(LimitOrder order, Object... args) {
+  public Single<String> changeOrder(LimitOrder order, Object... args) {
     String reqId = IdGenerator.getInstance().requestIdTimeMicroseconds();
     if (order.getInstrument() instanceof FuturesContract) {
       BigDecimal contractValue =
@@ -296,14 +279,13 @@ public class GateioStreamingTradeService implements StreamingTradeService {
   }
 
   /**
-   * Maps an {@code order_amend} notification to an operation result code and charges the rate
-   * limiter of the transport that counts the request. Only the response header and {@code
-   * data.errs} are read, so the type of {@code data.result} stays unknown, exactly as in {@link
-   * #placeOrder}. A response without a header, without {@code data} or without {@code errs} is
-   * reported as an unknown error instead of failing the single.
+   * Maps an {@code order_amend} notification to an operation result and charges the rate limiter of
+   * the transport that counts the request. Only the response header and {@code data.errs} are read,
+   * so the type of {@code data.result} stays unknown, exactly as in {@link #placeOrder}. A response
+   * without a header, without {@code data} or without {@code errs} is reported as an unknown error
+   * instead of failing the single.
    */
-  private Single<Integer> toAmendResult(
-      Observable<JsonNode> notifications, String rateLimiterName) {
+  private Single<String> toAmendResult(Observable<JsonNode> notifications, String rateLimiterName) {
     return notifications
         .take(1)
         .timeout(
@@ -316,23 +298,15 @@ public class GateioStreamingTradeService implements StreamingTradeService {
                   new TypeReference<>() {};
               GateioUserTradeWsResponse<GateioWsOrderPayload<?>> response =
                   mapper.treeToValue(node, typeReference);
-              if (response != null
-                  && response.getHeader() != null
-                  && "200".equals(response.getHeader().getStatus())) {
-                return Observable.just(0);
+              if (isSuccess(response)) {
+                return Observable.just("0");
               } else {
                 LOG.info(
                     "Error changing order: {}",
                     response != null && response.getData() != null
                         ? response.getData().getErrs()
                         : null);
-                String label =
-                    response != null
-                            && response.getData() != null
-                            && response.getData().getErrs() != null
-                        ? response.getData().getErrs().getLabel()
-                        : null;
-                return Observable.just(label != null ? GateioErrorLabels.convert(label) : -1);
+                return Observable.just(gateioErrorResult(response));
               }
             })
         .compose(
@@ -340,6 +314,32 @@ public class GateioStreamingTradeService implements StreamingTradeService {
                 resilienceRegistries.rateLimiters().rateLimiter(rateLimiterName)))
         .firstElement()
         .toSingle();
+  }
+
+  private static boolean isSuccess(GateioUserTradeWsResponse<?> response) {
+    return response != null
+        && response.getHeader() != null
+        && "200".equals(response.getHeader().getStatus());
+  }
+
+  private static String gateioErrorResult(GateioUserTradeWsResponse<?> response) {
+    String label = null;
+    String message = null;
+    if (response != null && response.getData() != null && response.getData().getErrs() != null) {
+      label = response.getData().getErrs().getLabel();
+      message = response.getData().getErrs().getMessage();
+    }
+    return orderResult(label, message);
+  }
+
+  private static String orderResult(String errorCode, String errorMessage) {
+    if (errorCode != null && !errorCode.isBlank()) {
+      return errorCode;
+    }
+    if (errorMessage != null && !errorMessage.isBlank()) {
+      return errorMessage;
+    }
+    return "-1";
   }
 
   /**
