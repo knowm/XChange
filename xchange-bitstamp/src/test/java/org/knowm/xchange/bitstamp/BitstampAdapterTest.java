@@ -248,6 +248,31 @@ class BitstampAdapterTest {
   }
 
   @Test
+  void orderAdapterAveragePriceIsVolumeWeighted() throws Exception {
+
+    // 0.001 BTC filled at 47000 and 0.009 BTC filled at 48000
+    String order =
+        "{\"status\":\"Finished\",\"id\":1337944912351238,\"transactions\":["
+            + "{\"datetime\":\"2020-09-01 05:55:04\",\"tid\":156881358,\"type\":2,\"btc\":0.00100000,\"eur\":47.00,\"price\":47000.00,\"fee\":0.10},"
+            + "{\"datetime\":\"2020-09-01 05:55:04\",\"tid\":156881359,\"type\":2,\"btc\":0.00900000,\"eur\":432.00,\"price\":48000.00,\"fee\":0.90}"
+            + "],\"error\":null}";
+
+    BitstampOrderStatusResponse bitstampOrder =
+        new ObjectMapper().readValue(order, BitstampOrderStatusResponse.class);
+
+    List<Instrument> currencyPairs = new ArrayList<>();
+    currencyPairs.add(CurrencyPair.BTC_EUR);
+
+    BitstampGenericOrder genericOrder =
+        BitstampAdapters.adaptOrder(
+            String.valueOf(bitstampOrder.getId()), bitstampOrder, currencyPairs);
+
+    assertThat(genericOrder.getCumulativeAmount()).isEqualByComparingTo("0.01");
+    // (0.001 * 47000 + 0.009 * 48000) / 0.01 = 47900
+    assertThat(genericOrder.getAveragePrice()).isEqualByComparingTo("47900");
+  }
+
+  @Test
   void tradingFeesAdapter() throws Exception {
     // Read in the JSON from the example resources
     InputStream is =

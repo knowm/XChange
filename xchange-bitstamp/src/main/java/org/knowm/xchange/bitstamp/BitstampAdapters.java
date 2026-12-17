@@ -3,6 +3,7 @@ package org.knowm.xchange.bitstamp;
 import static java.math.BigDecimal.ZERO;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -398,18 +399,26 @@ public final class BitstampAdapters {
     if (bitstampTransactions.length > 0) {
       CurrencyPair currencyPair = adaptCurrencyPair(bitstampTransactions[0], exchangeSymbols);
       Date date = bitstampTransactions[0].getDatetime();
-      BigDecimal averagePrice =
-          Arrays.stream(bitstampTransactions)
-              .map(t -> t.getPrice())
-              .reduce((x, y) -> x.add(y))
-              .get()
-              .divide(BigDecimal.valueOf(bitstampTransactions.length), 2);
-
       BigDecimal cumulativeAmount =
           Arrays.stream(bitstampTransactions)
               .map(t -> getBaseCurrencyAmountFromBitstampTransaction(t, currencyPair))
               .reduce((x, y) -> x.add(y))
               .get();
+
+      // the average fill price is weighted by the amount filled in each transaction
+      BigDecimal weightedPriceSum =
+          Arrays.stream(bitstampTransactions)
+              .map(
+                  t ->
+                      t.getPrice()
+                          .multiply(getBaseCurrencyAmountFromBitstampTransaction(t, currencyPair)))
+              .reduce(BigDecimal.ZERO, BigDecimal::add);
+      int priceScale =
+          Arrays.stream(bitstampTransactions).mapToInt(t -> t.getPrice().scale()).max().getAsInt();
+      BigDecimal averagePrice =
+          cumulativeAmount.signum() == 0
+              ? null
+              : weightedPriceSum.divide(cumulativeAmount, priceScale, RoundingMode.HALF_EVEN);
 
       BigDecimal totalFee =
           Arrays.stream(bitstampTransactions).map(t -> t.getFee()).reduce((x, y) -> x.add(y)).get();
