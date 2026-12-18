@@ -58,7 +58,7 @@ public class KrakenSpreads {
         Entry<String, JsonNode> entry = tradesResultIterator.next();
         String key = entry.getKey();
         JsonNode value = entry.getValue();
-        if (key == "last") {
+        if ("last".equals(key)) {
           last = value.asLong();
         } else if (value.isArray()) {
           for (JsonNode jsonSpreadNode : value) {
@@ -74,3 +74,4 @@ public class KrakenSpreads {
     }
   }
 }
+
