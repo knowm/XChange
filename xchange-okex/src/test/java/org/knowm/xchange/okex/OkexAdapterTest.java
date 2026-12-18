@@ -222,6 +222,39 @@ class OkexAdapterTest {
   }
 
   @Test
+  void testAdaptOrderFromOkexOrderDetailsMarketOrderHasNoLimitPrice() throws Exception {
+    // OKX reports px as an empty string for market orders (issue #4718)
+    String jsonMarket =
+        "{\n"
+            + "  \"instType\": \"SPOT\",\n"
+            + "  \"instId\": \"BTC-USDT\",\n"
+            + "  \"ordId\": \"312269865356374019\",\n"
+            + "  \"clOrdId\": \"market-order-1\",\n"
+            + "  \"side\": \"buy\",\n"
+            + "  \"posSide\": \"net\",\n"
+            + "  \"ordType\": \"market\",\n"
+            + "  \"sz\": \"0.02\",\n"
+            + "  \"px\": \"\",\n"
+            + "  \"accFillSz\": \"0.02\",\n"
+            + "  \"avgPx\": \"50100.0\",\n"
+            + "  \"state\": \"filled\",\n"
+            + "  \"fee\": \"-0.001\",\n"
+            + "  \"feeCcy\": \"USDT\",\n"
+            + "  \"cTime\": \"1623321900000\"\n"
+            + "}";
+
+    OkexOrderDetails marketDetails = mapper.readValue(jsonMarket, OkexOrderDetails.class);
+    LimitOrder adapted = OkexAdapters.adaptOrder(marketDetails, exchangeMetaData);
+
+    assertThat(adapted.getType()).isEqualTo(OrderType.BID);
+    assertThat(adapted.getInstrument()).isEqualTo(btcUsdtPair);
+    assertThat(adapted.getLimitPrice()).isNull();
+    assertThat(adapted.getAveragePrice()).isEqualByComparingTo(new BigDecimal("50100.0"));
+    assertThat(adapted.getCumulativeAmount()).isEqualByComparingTo(new BigDecimal("0.02"));
+    assertThat(adapted.getStatus()).isEqualTo(OrderStatus.FILLED);
+  }
+
+  @Test
   void testInstrumentCodeFallsBackToTheUnifiedUsdInstrument() {
     CurrencyPair solUsdc = new CurrencyPair("SOL", "USDC");
     // the USD revamp lists USDC-quoted pairs under SOL-USD, so the map holds SOL/USD only
