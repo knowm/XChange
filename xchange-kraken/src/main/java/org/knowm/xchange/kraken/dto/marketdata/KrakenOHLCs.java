@@ -61,7 +61,7 @@ public class KrakenOHLCs {
         String key = entry.getKey();
         JsonNode value = entry.getValue();
 
-        if (key == "last") {
+        if ("last".equals(key)) {
           last = value.asLong();
         } else if (value.isArray()) {
           for (JsonNode jsonSpreadNode : value) {
@@ -81,3 +81,4 @@ public class KrakenOHLCs {
     }
   }
 }
+
