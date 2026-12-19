@@ -99,6 +99,50 @@ class TestSimulatedExchange {
   }
 
   @Test
+  void unconfiguredPairUsesDefaultLimits() throws IOException {
+    CurrencyPair pair = new CurrencyPair(USD, BTC);
+    assertThat(exchange.getExchangeMetaData().getInstruments()).doesNotContainKey(pair);
+    assertThat(exchange.getMarketDataService().getOrderBook(pair).getAsks()).isEmpty();
+
+    LimitOrder ask = limitAsk(pair, "0.00001", "0.12345678");
+    exchange.getTradeService().placeLimitOrder(ask);
+
+    OrderBook book = exchange.getMarketDataService().getOrderBook(pair);
+    assertThat(book.getAsks()).hasSize(1);
+    assertThat(book.getAsks().get(0).getLimitPrice()).isEqualByComparingTo(ask.getLimitPrice());
+    assertThat(book.getAsks().get(0).getOriginalAmount())
+        .isEqualByComparingTo(ask.getOriginalAmount());
+  }
+
+  @Test
+  void unconfiguredPairRejectsNineDecimalPlaces() {
+    LimitOrder ask = limitAsk(new CurrencyPair(USD, BTC), "1", "0.123456789");
+    assertThatExceptionOfType(ExchangeException.class)
+        .isThrownBy(() -> exchange.getTradeService().placeLimitOrder(ask))
+        .withMessage("Price scale is 9, maximum is 8");
+  }
+
+  @Test
+  void configuredPairUsesMetadataLimits() {
+    LimitOrder tooPrecise = limitAsk(BTC_USD, "0.0001", "98.123");
+    assertThatExceptionOfType(ExchangeException.class)
+        .isThrownBy(() -> exchange.getTradeService().placeLimitOrder(tooPrecise))
+        .withMessage("Price scale is 3, maximum is 2");
+
+    LimitOrder tooSmall = limitAsk(BTC_USD, "0.00001", "98.12");
+    assertThatExceptionOfType(ExchangeException.class)
+        .isThrownBy(() -> exchange.getTradeService().placeLimitOrder(tooSmall))
+        .withMessage("Trade amount is 0.00001, minimum is 0.0001");
+  }
+
+  private static LimitOrder limitAsk(CurrencyPair pair, String amount, String price) {
+    return new LimitOrder.Builder(ASK, pair)
+        .originalAmount(new BigDecimal(amount))
+        .limitPrice(new BigDecimal(price))
+        .build();
+  }
+
+  @Test
   void insufficientLiquidityBid() throws Exception {
     assertThatExceptionOfType(ExchangeException.class)
         .isThrownBy(
