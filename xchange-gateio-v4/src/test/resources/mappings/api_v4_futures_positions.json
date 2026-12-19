@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPattern": "/api/v4/futures/usdt/positions\\?holding=true"
+  },
+  "response": {
+    "status": 200,
+    "bodyFileName": "api_v4_futures_positions.json",
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

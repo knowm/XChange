@@ -37,6 +37,7 @@ public final class Config {
   public static final String FUTURES_ORDER_CANCEL_CHANNEL = "futures.order_cancel";
   public static final String FUTURES_ORDER_AMEND_CHANNEL = "futures.order_amend";
   public static final String FUTURES_USER_ORDERS_CHANNEL = "futures.orders";
+  public static final String FUTURES_POSITIONS_CHANNEL = "futures.positions";
   public static final String FUTURES_TICKET_AND_FUNDING_CHANNEL = "futures.tickers";
 
   public static final List<String> PRIVATE_CHANNELS =
@@ -44,7 +45,8 @@ public final class Config {
           SPOT_BALANCES_CHANNEL,
           SPOT_USER_TRADES_CHANNEL,
           SPOT_USER_ORDERS_CHANNEL,
-          FUTURES_USER_ORDERS_CHANNEL);
+          FUTURES_USER_ORDERS_CHANNEL,
+          FUTURES_POSITIONS_CHANNEL);
 
   public static final String CHANNEL_NAME_DELIMITER = "-";
 

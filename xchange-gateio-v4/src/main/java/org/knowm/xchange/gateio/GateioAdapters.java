@@ -18,6 +18,7 @@ import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.Order.OrderStatus;
 import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.account.FundingRecord;
+import org.knowm.xchange.dto.account.OpenPosition;
 import org.knowm.xchange.dto.marketdata.CandleStick;
 import org.knowm.xchange.dto.marketdata.CandleStickData;
 import org.knowm.xchange.dto.marketdata.OrderBook;
@@ -689,6 +690,71 @@ public class GateioAdapters {
   private static int numberOfDecimals(BigDecimal value) {
     double d = value.doubleValue();
     return -(int) Math.round(Math.log10(d));
+  }
+
+  /**
+   * Maps a futures position to {@link OpenPosition}. The side comes from {@code mode} in dual
+   * (hedge) mode — {@code dual_long} / {@code dual_short} — because the size sign is not reliable
+   * there (it can be unsigned or zero when a side closes); in single mode the sign of {@code size}
+   * decides. {@code size} is reported in contracts and converted to the base currency amount.
+   */
+  public static OpenPosition toOpenPosition(
+      GateioFuturesPositionResponse position, BigDecimal contractValue) {
+    BigDecimal size = position.getSize() == null ? BigDecimal.ZERO : position.getSize();
+    BigDecimal volume =
+        contractValue == null ? size.abs() : convertContractSizeToVolume(size.abs(), contractValue);
+    return OpenPosition.builder()
+        .id(position.getId() != null ? String.valueOf(position.getId()) : null)
+        .instrument(position.getContract())
+        .type(toOpenPositionType(position.getMode(), size))
+        .marginMode(toMarginMode(position.getPosMarginMode(), position.getLeverage()))
+        .size(volume)
+        .price(position.getEntryPrice())
+        .liquidationPrice(
+            position.getLiqPrice() != null
+                ? position.getLiqPrice()
+                : position.getLiquidationPrice())
+        .unRealisedPnl(position.getUnrealisedPnl())
+        .createdAt(position.getOpenTime())
+        .updatedAt(position.getUpdateTime())
+        .build();
+  }
+
+  /**
+   * Resolves the position side. Dual-mode values win over the size sign; anything else (including
+   * {@code single} and future modes) falls back to the signed size. Note that a zero size in single
+   * mode (a closing update) carries no side information and resolves to {@code LONG} — the side of
+   * a closed single-mode position cannot be recovered from the payload itself.
+   */
+  public static OpenPosition.Type toOpenPositionType(String mode, BigDecimal size) {
+    if ("dual_short".equals(mode)) {
+      return OpenPosition.Type.SHORT;
+    }
+    if ("dual_long".equals(mode)) {
+      return OpenPosition.Type.LONG;
+    }
+    return size != null && size.signum() < 0 ? OpenPosition.Type.SHORT : OpenPosition.Type.LONG;
+  }
+
+  /**
+   * Resolves the margin mode: {@code pos_margin_mode} when present, otherwise the legacy leverage
+   * rule (0 means cross margin, a positive leverage means isolated margin).
+   */
+  public static OpenPosition.MarginMode toMarginMode(String posMarginMode, BigDecimal leverage) {
+    if (posMarginMode != null) {
+      if ("isolated".equalsIgnoreCase(posMarginMode)) {
+        return OpenPosition.MarginMode.ISOLATED;
+      }
+      if ("cross".equalsIgnoreCase(posMarginMode)) {
+        return OpenPosition.MarginMode.CROSS;
+      }
+    }
+    if (leverage != null) {
+      return leverage.signum() > 0
+          ? OpenPosition.MarginMode.ISOLATED
+          : OpenPosition.MarginMode.CROSS;
+    }
+    return null;
   }
 
   public static BigDecimal convertContractSizeToVolume(BigDecimal size, BigDecimal contractValue) {

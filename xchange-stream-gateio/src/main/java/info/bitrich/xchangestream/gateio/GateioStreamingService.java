@@ -16,6 +16,8 @@ import info.bitrich.xchangestream.gateio.dto.response.balance.GateioMultipleSpot
 import info.bitrich.xchangestream.gateio.dto.response.funding.GateioMultipleTickerAndFundingNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioMultipleOrderFuturesNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioMultipleOrderSpotNotification;
+import info.bitrich.xchangestream.gateio.dto.response.position.GateioMultipleFuturesPositionNotification;
+import info.bitrich.xchangestream.gateio.dto.response.position.GateioSingleFuturesPositionNotification;
 import info.bitrich.xchangestream.gateio.dto.response.usertrade.GateioMultipleUserTradeNotification;
 import info.bitrich.xchangestream.gateio.dto.response.usertrade.GateioSingleUserTradeNotification;
 import info.bitrich.xchangestream.service.netty.NettyStreamingService;
@@ -38,6 +40,7 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.Validate;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.currency.CurrencyPair;
+import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.gateio.config.converter.StringToCurrencyPairConverter;
 import org.knowm.xchange.instrument.Instrument;
 
@@ -233,6 +236,13 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
                   .build();
           break;
         }
+      // futures positions: [user id placeholder, contract] or [user id placeholder, "!all"]
+      case Config.FUTURES_POSITIONS_CHANNEL:
+        {
+          Instrument instrument = (Instrument) ArrayUtils.get(args, 0);
+          payload = FuturesPositionsPayload.builder().instrument(instrument).build();
+          break;
+        }
       // channel requires currency pair or default value for all
       case Config.SPOT_USER_ORDERS_CHANNEL:
       case Config.SPOT_USER_TRADES_CHANNEL:
@@ -317,6 +327,9 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
           instanceof GateioMultipleOrderFuturesNotification multipleNotification) {
         multipleNotification.toSingleNotifications().forEach(this::handleMessage);
       } else if (notification
+          instanceof GateioMultipleFuturesPositionNotification multipleNotification) {
+        multipleNotification.toSingleNotifications().forEach(this::handleMessage);
+      } else if (notification
           instanceof GateioMultipleTickerAndFundingNotification multipleNotification) {
         multipleNotification.toSingleNotifications().forEach(this::handleMessage);
       } else handleMessage(notification);
@@ -366,6 +379,23 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
     if (channelNode.isMissingNode() || !payload.isArray() || payload.isEmpty()) {
       return null;
     }
+    if (Config.FUTURES_POSITIONS_CHANNEL.equals(channelNode.asText())) {
+      // futures.positions payload is [user id placeholder, contract]: "!all" matches the bare
+      // channel subscription, a contract matches its per-contract subscription key
+      if (payload.size() < 2) {
+        return null;
+      }
+      String contract = payload.get(1).asText();
+      if ("!all".equals(contract)) {
+        return channelNode.asText();
+      }
+      if (!contract.contains("_")) {
+        return null;
+      }
+      return channelNode.asText()
+          + Config.CHANNEL_NAME_DELIMITER
+          + new FuturesContract(new CurrencyPair(contract.replace('_', '/')), "PERP");
+    }
     String parameter = payload.get(0).asText();
     String instrumentName = parameter.startsWith("ob.") ? parameter.substring(3) : parameter;
     int levelSeparator = instrumentName.lastIndexOf('.');
@@ -405,6 +435,20 @@ public class GateioStreamingService extends NettyStreamingService<GateioWsNotifi
       // subscription that listens to specific currency pair
       NettyStreamingService<GateioWsNotification>.Subscription specific = channels.get(channel);
       if (specific != null && specific.getEmitter() != null) {
+        specific.getEmitter().onNext(message);
+      }
+
+    } else if (message instanceof GateioSingleFuturesPositionNotification) {
+      // a position update can be emitted to the all-contracts subscription and to the
+      // subscription of its own contract (whose key carries the contract suffix)
+      NettyStreamingService<GateioWsNotification>.Subscription broadcast =
+          channels.get(Config.FUTURES_POSITIONS_CHANNEL);
+      if (broadcast != null && broadcast.getEmitter() != null) {
+        broadcast.getEmitter().onNext(message);
+      }
+
+      NettyStreamingService<GateioWsNotification>.Subscription specific = channels.get(channel);
+      if (specific != null && specific != broadcast && specific.getEmitter() != null) {
         specific.getEmitter().onNext(message);
       }
 

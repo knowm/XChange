@@ -3,6 +3,7 @@ package org.knowm.xchange.gateio.service;
 import static org.knowm.xchange.gateio.GateioResilience.CANCEL_ORDER;
 import static org.knowm.xchange.gateio.GateioResilience.GET_FUTURES_ORDER;
 import static org.knowm.xchange.gateio.GateioResilience.GET_ORDER;
+import static org.knowm.xchange.gateio.GateioResilience.GET_POSITIONS;
 import static org.knowm.xchange.gateio.GateioResilience.PLACE_ORDER;
 
 import java.io.IOException;
@@ -176,6 +177,46 @@ public class GateioTradeServiceRaw extends GateioBaseService {
                     orderId))
         .withRateLimiter(rateLimiter(GET_FUTURES_ORDER))
         .call();
+  }
+
+  /**
+   * Lists futures positions for a settlement currency. With {@code holding=true} Gate.io returns
+   * only real (non-zero) positions; in dual (hedge) mode the long and the short side of one
+   * contract come back as separate records.
+   */
+  public List<GateioFuturesPositionResponse> listFuturesPositions(
+      String settle, String contract, Boolean holding) throws IOException {
+    return decorateApiCall(
+            () ->
+                gateioV4Authenticated.listFuturesPositions(
+                    apiKey,
+                    exchange.getNonceFactory(),
+                    gateioV4ParamsDigest,
+                    settle,
+                    contract,
+                    holding))
+        .withRateLimiter(rateLimiter(GET_POSITIONS))
+        .call();
+  }
+
+  /** Lists the real futures positions of a settlement currency. */
+  public List<GateioFuturesPositionResponse> listFuturesPositions(String settle)
+      throws IOException {
+    return listFuturesPositions(settle, null, Boolean.TRUE);
+  }
+
+  /**
+   * Lists the real futures positions of one instrument; the settlement currency is derived from the
+   * instrument's counter currency, so this also covers non-USDT settlements.
+   */
+  public List<GateioFuturesPositionResponse> listFuturesPositions(Instrument instrument)
+      throws IOException {
+    String settle =
+        (instrument instanceof FuturesContract)
+            ? instrument.getCounter().getCurrencyCode().toLowerCase()
+            : "usdt";
+    return listFuturesPositions(
+        settle, GateioAdapters.toGateioInstrument(instrument), Boolean.TRUE);
   }
 
   public GateioSpotOrderResponse cancelOrderRaw(String orderId, Instrument instrument)

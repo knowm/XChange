@@ -106,6 +106,46 @@ class GateioStreamingServiceTest {
   }
 
   @Test
+  void channel_name_from_futures_positions_update() throws Exception {
+    GateioWsNotification multipleNotification = readNotification("futures.positions.update.json");
+    var single =
+        ((info.bitrich.xchangestream.gateio.dto.response.position
+                    .GateioMultipleFuturesPositionNotification)
+                multipleNotification)
+            .toSingleNotifications()
+            .get(0);
+
+    String actual = gateioStreamingService.getChannelNameFromMessage(single);
+
+    assertThat(actual).isEqualTo("futures.positions-ETH/USDT/PERP");
+  }
+
+  @Test
+  void subscribe_message_for_futures_positions_carries_the_contract() throws Exception {
+    GateioStreamingService service =
+        new GateioStreamingService("", "key", "secret", exchangeSpecification, true);
+
+    String message =
+        service.getSubscribeMessage(
+            "futures.positions-ETH/USDT/PERP",
+            new org.knowm.xchange.derivative.FuturesContract("ETH/USDT/PERP"));
+
+    assertThat(message).contains("\"channel\":\"futures.positions\"");
+    assertThat(message).contains("\"payload\":[\"20011\",\"ETH_USDT\"]");
+    assertThat(message).contains("\"auth\"");
+  }
+
+  @Test
+  void subscribe_message_for_all_futures_positions_uses_bang_all() throws Exception {
+    GateioStreamingService service =
+        new GateioStreamingService("", "key", "secret", exchangeSpecification, true);
+
+    String message = service.getSubscribeMessage("futures.positions", (Object) null);
+
+    assertThat(message).contains("\"payload\":[\"20011\",\"!all\"]");
+  }
+
+  @Test
   void subscribe_failure_is_reported_to_the_subscription() throws Exception {
     RecordingService service = new RecordingService(exchangeSpecification);
 
@@ -193,6 +233,68 @@ class GateioStreamingServiceTest {
     assertThat(second).isNotSameAs(first);
   }
 
+  @Test
+  void futures_positions_update_reaches_broadcast_and_specific_subscriptions() throws Exception {
+    RecordingSocketService service = new RecordingSocketService();
+
+    var allPositions = service.subscribeChannel("futures.positions", (Instrument) null).test();
+    var ethPositions =
+        service
+            .subscribeChannel(
+                "futures.positions",
+                new org.knowm.xchange.derivative.FuturesContract("ETH/USDT/PERP"))
+            .test();
+    var btcPositions =
+        service
+            .subscribeChannel(
+                "futures.positions",
+                new org.knowm.xchange.derivative.FuturesContract("BTC/USDT/PERP"))
+            .test();
+
+    service.messageHandler(readResource("futures.positions.update.json"));
+
+    assertThat(allPositions.awaitCount(2).values()).hasSize(2);
+    assertThat(ethPositions.awaitCount(2).values()).hasSize(2);
+    assertThat(btcPositions.values()).isEmpty();
+  }
+
+  @Test
+  void futures_positions_subscribe_rejection_is_reported_to_the_contract_subscription() {
+    RecordingService service = new RecordingService(exchangeSpecification);
+
+    service.messageHandler(
+        "{\"time\":1796250699,\"channel\":\"futures.positions\",\"event\":\"subscribe\","
+            + "\"payload\":[\"20011\",\"ETH_USDT\"],"
+            + "\"error\":{\"code\":2,\"message\":\"unknown contract\"}}");
+
+    assertThat(service.errors).hasSize(1);
+    assertThat(service.errors.get(0).getKey()).isEqualTo("futures.positions-ETH/USDT/PERP");
+  }
+
+  @Test
+  void futures_positions_subscribe_rejection_is_reported_to_the_broadcast_subscription() {
+    RecordingService service = new RecordingService(exchangeSpecification);
+
+    service.messageHandler(
+        "{\"time\":1796250699,\"channel\":\"futures.positions\",\"event\":\"subscribe\","
+            + "\"payload\":[\"20011\",\"!all\"],"
+            + "\"error\":{\"code\":4,\"message\":\"Authentication fail\"}}");
+
+    assertThat(service.errors).hasSize(1);
+    assertThat(service.errors.get(0).getKey()).isEqualTo("futures.positions");
+  }
+
+  private static class RecordingSocketService extends GateioStreamingService {
+    RecordingSocketService() {
+      super("", "key", "secret", exchangeSpecification, true);
+    }
+
+    @Override
+    public boolean isSocketOpen() {
+      return true;
+    }
+  }
+
   private static class RecordingService extends GateioStreamingService {
 
     private final List<Map.Entry<String, Throwable>> errors = new ArrayList<>();
@@ -204,6 +306,12 @@ class GateioStreamingServiceTest {
     @Override
     protected void handleChannelError(String channel, Throwable t) {
       errors.add(new AbstractMap.SimpleEntry<>(channel, t));
+    }
+  }
+
+  private String readResource(String resourceName) throws IOException {
+    try (var is = getClass().getClassLoader().getResourceAsStream(resourceName)) {
+      return new String(is.readAllBytes());
     }
   }
 

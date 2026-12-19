@@ -12,6 +12,9 @@ import info.bitrich.xchangestream.gateio.config.Config;
 import info.bitrich.xchangestream.gateio.dto.response.GateioWsNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioMultipleOrderFuturesNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioMultipleOrderSpotNotification;
+import info.bitrich.xchangestream.gateio.dto.response.position.FuturesPositionPayload;
+import info.bitrich.xchangestream.gateio.dto.response.position.GateioMultipleFuturesPositionNotification;
+import info.bitrich.xchangestream.gateio.dto.response.position.GateioSingleFuturesPositionNotification;
 import info.bitrich.xchangestream.gateio.dto.response.usertrade.GateioMultipleUserTradeNotification;
 import io.github.resilience4j.ratelimiter.RateLimiter;
 import io.reactivex.rxjava3.core.Observable;
@@ -36,6 +39,7 @@ import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.Order.OrderType;
+import org.knowm.xchange.dto.account.OpenPosition;
 import org.knowm.xchange.dto.meta.ExchangeMetaData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
 import org.knowm.xchange.dto.trade.LimitOrder;
@@ -248,6 +252,89 @@ class GateioStreamingTradeServiceTest {
     assertThat(actual.getFee()).isEqualTo(new BigDecimal("0.0003372"));
     assertThat(actual.getFeeCurrency()).isEqualTo(Currency.USDT);
     assertThat(actual.getStatus().compareTo(FILLED));
+  }
+
+  @Test
+  void position_changes_hedge_both_sides() throws Exception {
+    GateioWsNotification multipleNotification = readNotification("futures.positions.update.json");
+    assertThat(multipleNotification).isInstanceOf(GateioMultipleFuturesPositionNotification.class);
+    var singles =
+        ((GateioMultipleFuturesPositionNotification) multipleNotification).toSingleNotifications();
+
+    when(gateioStreamingService.subscribeChannel(eq("futures.positions"), eq(instrumentFuture)))
+        .thenReturn(Observable.fromIterable(singles));
+
+    TestObserver<OpenPosition> testObserver =
+        gateioStreamingTradeService.getPositionChanges(instrumentFuture).test();
+
+    testObserver.awaitCount(2).assertNoErrors().assertValueCount(2);
+    OpenPosition longPosition = testObserver.values().get(0);
+    assertThat(longPosition.getInstrument()).isEqualTo(instrumentFuture);
+    assertThat(longPosition.getType()).isEqualTo(OpenPosition.Type.LONG);
+    assertThat(longPosition.getSize()).isEqualByComparingTo(new BigDecimal("1.5"));
+    assertThat(longPosition.getPrice()).isEqualByComparingTo(new BigDecimal("1800.5"));
+    assertThat(longPosition.getLiquidationPrice()).isEqualByComparingTo(new BigDecimal("900.25"));
+    assertThat(longPosition.getMarginMode()).isEqualTo(OpenPosition.MarginMode.CROSS);
+    assertThat(longPosition.getUnRealisedPnl()).isNull();
+    assertThat(longPosition.getUpdatedAt()).isEqualTo(Instant.ofEpochMilli(1628736848321L));
+
+    OpenPosition shortPosition = testObserver.values().get(1);
+    assertThat(shortPosition.getType()).isEqualTo(OpenPosition.Type.SHORT);
+    assertThat(shortPosition.getSize()).isEqualByComparingTo(BigDecimal.valueOf(2));
+    assertThat(shortPosition.getMarginMode()).isEqualTo(OpenPosition.MarginMode.ISOLATED);
+
+    testObserver.dispose();
+  }
+
+  @Test
+  void position_changes_null_returns_all_positions() throws Exception {
+    GateioWsNotification multipleNotification = readNotification("futures.positions.update.json");
+    var singles =
+        ((GateioMultipleFuturesPositionNotification) multipleNotification).toSingleNotifications();
+
+    when(gateioStreamingService.subscribeChannel(eq("futures.positions"), any()))
+        .thenReturn(Observable.fromIterable(singles));
+
+    TestObserver<OpenPosition> testObserver =
+        gateioStreamingTradeService.getPositionChanges((Instrument) null).test();
+
+    testObserver.awaitCount(2).assertNoErrors().assertValueCount(2);
+    testObserver.dispose();
+  }
+
+  @Test
+  void position_changes_rejects_non_futures_instrument() {
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> gateioStreamingTradeService.getPositionChanges(CurrencyPair.BTC_USDT))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("FuturesContract");
+  }
+
+  @Test
+  void position_changes_zero_size_dual_long_is_long() {
+    var payload =
+        FuturesPositionPayload.builder()
+            .contract(instrumentFuture)
+            .size(BigDecimal.ZERO)
+            .mode("dual_long")
+            .entryPrice(new BigDecimal("1800"))
+            .build();
+    var notification =
+        GateioSingleFuturesPositionNotification.builder()
+            .result(payload)
+            .channel("futures.positions")
+            .build();
+
+    when(gateioStreamingService.subscribeChannel(eq("futures.positions"), eq(instrumentFuture)))
+        .thenReturn(Observable.just(notification));
+
+    TestObserver<OpenPosition> testObserver =
+        gateioStreamingTradeService.getPositionChanges(instrumentFuture).test();
+
+    testObserver.awaitCount(1).assertNoErrors().assertValueCount(1);
+    assertThat(testObserver.values().get(0).getType()).isEqualTo(OpenPosition.Type.LONG);
+    assertThat(testObserver.values().get(0).getSize()).isEqualByComparingTo(BigDecimal.ZERO);
+    testObserver.dispose();
   }
 
   @Test

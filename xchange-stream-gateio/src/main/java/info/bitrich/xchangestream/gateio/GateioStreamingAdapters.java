@@ -8,6 +8,8 @@ import info.bitrich.xchangestream.gateio.dto.response.funding.GateioSingleTicker
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioSingleOrderFuturesNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioSingleOrderSpotNotification;
 import info.bitrich.xchangestream.gateio.dto.response.orderbook.*;
+import info.bitrich.xchangestream.gateio.dto.response.position.FuturesPositionPayload;
+import info.bitrich.xchangestream.gateio.dto.response.position.GateioSingleFuturesPositionNotification;
 import info.bitrich.xchangestream.gateio.dto.response.ticker.GateioTickerNotification;
 import info.bitrich.xchangestream.gateio.dto.response.ticker.TickerPayload;
 import info.bitrich.xchangestream.gateio.dto.response.trade.GateioTradeNotification;
@@ -26,6 +28,7 @@ import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.account.Balance;
+import org.knowm.xchange.dto.account.OpenPosition;
 import org.knowm.xchange.dto.marketdata.*;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.UserTrade;
@@ -105,6 +108,30 @@ public class GateioStreamingAdapters {
   public Order toOrder(
       GateioSingleOrderFuturesNotification notification, BigDecimal contractValue) {
     return GateioAdapters.toOrder(notification.getResult(), contractValue);
+  }
+
+  /**
+   * Maps a {@code futures.positions} update to {@link OpenPosition}. The side comes from {@code
+   * mode} in dual (hedge) mode and from the size sign in single mode — the same rule as the REST
+   * adapter; {@code size} is in contracts and converted with the contract value. The WebSocket
+   * payload carries no unrealised PnL, so it stays null here (unlike the REST mapping).
+   */
+  public OpenPosition toOpenPosition(
+      GateioSingleFuturesPositionNotification notification, BigDecimal contractValue) {
+    FuturesPositionPayload position = notification.getResult();
+    BigDecimal size = position.getSize() == null ? BigDecimal.ZERO : position.getSize();
+    BigDecimal volume =
+        contractValue == null ? size.abs() : convertContractSizeToVolume(size.abs(), contractValue);
+    return OpenPosition.builder()
+        .instrument(position.getContract())
+        .type(GateioAdapters.toOpenPositionType(position.getMode(), size))
+        .marginMode(
+            GateioAdapters.toMarginMode(position.getPosMarginMode(), position.getLeverage()))
+        .size(volume)
+        .price(position.getEntryPrice())
+        .liquidationPrice(position.getLiqPrice())
+        .updatedAt(position.getTimeMs() != null ? position.getTimeMs() : notification.getTimeMs())
+        .build();
   }
 
   public Balance toBalance(GateioSingleSpotBalanceNotification notification) {
