@@ -9,7 +9,6 @@ import org.knowm.xchange.BaseExchange;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
-import org.knowm.xchange.exceptions.CurrencyPairNotValidException;
 import org.knowm.xchange.exceptions.ExchangeException;
 import org.knowm.xchange.exceptions.ExchangeSecurityException;
 import si.mazi.rescu.SynchronizedValueFactory;
@@ -123,10 +122,6 @@ public class SimulatedExchange extends BaseExchange {
   MatchingEngine getEngine(CurrencyPair currencyPair) {
     InstrumentMetaData currencyPairMetaData =
         getExchangeMetaData().getInstruments().get(currencyPair);
-    if (currencyPairMetaData == null) {
-      throw new CurrencyPairNotValidException(
-          "Currency pair " + currencyPair + " not known", currencyPair);
-    }
     return engineFactory.create(
         currencyPair,
         currencyPairMetaData == null ? 8 : currencyPairMetaData.getPriceScale(),
