@@ -3,7 +3,11 @@ package org.knowm.xchange.dto.trade;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.currency.CurrencyPair;
@@ -157,5 +161,44 @@ class StopOrderTest {
     TEST1,
     TEST2,
     TEST3
+  }
+
+  @Test
+  void compareToOrdersByStopPrice() {
+    StopOrder bid1 = stopOrder(Order.OrderType.BID, "1");
+    StopOrder bid2 = stopOrder(Order.OrderType.BID, "2");
+    StopOrder ask3 = stopOrder(Order.OrderType.ASK, "3");
+    StopOrder ask4 = stopOrder(Order.OrderType.ASK, "4");
+
+    // Sorted like LimitOrder: bid@2, bid@1, ask@3, ask@4
+    assertThat(bid2.compareTo(bid1)).isEqualTo(-1);
+    assertThat(bid1.compareTo(bid2)).isEqualTo(1);
+    assertThat(ask3.compareTo(ask4)).isEqualTo(-1);
+    assertThat(ask4.compareTo(ask3)).isEqualTo(1);
+    assertThat(bid1.compareTo(stopOrder(Order.OrderType.BID, "1.0"))).isEqualTo(0);
+  }
+
+  @Test
+  void sortIsIndependentOfInputOrder() {
+    StopOrder bid1 = stopOrder(Order.OrderType.BID, "1");
+    StopOrder bid2 = stopOrder(Order.OrderType.BID, "2");
+    StopOrder bid3 = stopOrder(Order.OrderType.BID, "3");
+    StopOrder ask4 = stopOrder(Order.OrderType.ASK, "4");
+    StopOrder ask5 = stopOrder(Order.OrderType.ASK, "5");
+
+    List<StopOrder> orders = new ArrayList<>(Arrays.asList(ask5, bid1, ask4, bid3, bid2));
+    Collections.sort(orders);
+    assertThat(orders).containsExactly(bid3, bid2, bid1, ask4, ask5);
+
+    orders = new ArrayList<>(Arrays.asList(bid2, ask4, bid3, ask5, bid1));
+    Collections.sort(orders);
+    assertThat(orders).containsExactly(bid3, bid2, bid1, ask4, ask5);
+  }
+
+  private static StopOrder stopOrder(Order.OrderType type, String stopPrice) {
+    return new StopOrder.Builder(type, CurrencyPair.BTC_USD)
+        .originalAmount(BigDecimal.ONE)
+        .stopPrice(new BigDecimal(stopPrice))
+        .build();
   }
 }
