@@ -67,9 +67,9 @@ public class AuthUtils {
 
     Properties props = null;
     if (inStream != null) {
-      try {
+      try (InputStream in = inStream) {
         props = new Properties();
-        props.load(inStream);
+        props.load(in);
         return props;
       } catch (IOException e) {
         // do nothing
