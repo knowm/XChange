@@ -221,7 +221,7 @@ public class LimitOrder extends Order implements Comparable<LimitOrder> {
     final LimitOrder other = (LimitOrder) obj;
     if (this.limitPrice == null
         ? (other.limitPrice != null)
-        : this.limitPrice.compareTo(other.limitPrice) != 0) {
+        : other.limitPrice == null || this.limitPrice.compareTo(other.limitPrice) != 0) {
       return false;
     }
     return super.equals(obj);

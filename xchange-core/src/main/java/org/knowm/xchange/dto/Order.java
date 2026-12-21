@@ -321,7 +321,8 @@ public abstract class Order implements Serializable {
     }
     if ((this.originalAmount == null)
         ? (other.originalAmount != null)
-        : this.originalAmount.compareTo(other.originalAmount) != 0) {
+        : other.originalAmount == null
+            || this.originalAmount.compareTo(other.originalAmount) != 0) {
       return false;
     }
     if ((this.instrument == null)

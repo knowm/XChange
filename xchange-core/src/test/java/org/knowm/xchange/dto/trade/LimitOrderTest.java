@@ -224,6 +224,44 @@ class LimitOrderTest {
     assertThat(new HashSet<>(Collections.singletonList(order))).contains(sameOrder);
   }
 
+  @Test
+  void ordersAreUnequalWhenOnlyOneHasALimitPrice() {
+    Date timestamp = new Date();
+    LimitOrder full =
+        new LimitOrder(
+            OrderType.BID, BigDecimal.ONE, CurrencyPair.BTC_USD, "id", timestamp, BigDecimal.TEN);
+    LimitOrder noPrice =
+        new LimitOrder(OrderType.BID, BigDecimal.ONE, CurrencyPair.BTC_USD, "id", timestamp, null);
+
+    assertThat(noPrice).isNotEqualTo(full);
+    assertThat(full).isNotEqualTo(noPrice);
+  }
+
+  @Test
+  void ordersAreUnequalWhenOnlyOneHasAnOriginalAmount() {
+    Date timestamp = new Date();
+    LimitOrder full =
+        new LimitOrder(
+            OrderType.BID, BigDecimal.ONE, CurrencyPair.BTC_USD, "id", timestamp, BigDecimal.TEN);
+    LimitOrder noAmount =
+        new LimitOrder(OrderType.BID, null, CurrencyPair.BTC_USD, "id", timestamp, BigDecimal.TEN);
+
+    assertThat(noAmount).isNotEqualTo(full);
+    assertThat(full).isNotEqualTo(noAmount);
+  }
+
+  @Test
+  void equalOrdersWithoutALimitPrice() {
+    Date timestamp = new Date();
+    LimitOrder order =
+        new LimitOrder(OrderType.BID, BigDecimal.ONE, CurrencyPair.BTC_USD, "id", timestamp, null);
+    LimitOrder sameOrder =
+        new LimitOrder(OrderType.BID, BigDecimal.ONE, CurrencyPair.BTC_USD, "id", timestamp, null);
+
+    assertThat(order).isEqualTo(sameOrder);
+    assertThat(sameOrder).isEqualTo(order);
+  }
+
   private enum TestFlags implements IOrderFlags {
     TEST1,
     TEST2,
