@@ -97,7 +97,8 @@ public class OkexAdapters {
                 new BigDecimal(order.getAmount()), instrument, contractValue))
         .id(order.getOrderId())
         .timestamp(new Date(Long.parseLong(order.getCreationTime())))
-        .limitPrice(new BigDecimal(order.getPrice()))
+        // OKX reports px as an empty string for market orders, so there is no limit price
+        .limitPrice(order.getPrice().isEmpty() ? null : new BigDecimal(order.getPrice()))
         .averagePrice(
             order.getAverageFilledPrice().isEmpty()
                 ? BigDecimal.ZERO
