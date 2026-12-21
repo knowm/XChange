@@ -6,6 +6,7 @@ import java.io.Serializable;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
@@ -500,10 +501,10 @@ public class Currency implements Comparable<Currency>, Serializable {
   @JsonCreator
   public static Currency getInstance(String currencyCode) {
 
-    Currency currency = getInstanceNoCreate(currencyCode.toUpperCase());
+    Currency currency = getInstanceNoCreate(currencyCode.toUpperCase(Locale.ROOT));
 
     if (currency == null) {
-      return createCurrency(currencyCode.toUpperCase(), null, null);
+      return createCurrency(currencyCode.toUpperCase(Locale.ROOT), null, null);
     } else {
       return currency;
     }
@@ -512,7 +513,7 @@ public class Currency implements Comparable<Currency>, Serializable {
   /** Returns the Currency instance for the given currency code only if one already exists. */
   public static Currency getInstanceNoCreate(String currencyCode) {
 
-    return currencies.get(currencyCode.toUpperCase());
+    return currencies.get(currencyCode.toUpperCase(Locale.ROOT));
   }
 
   /**
