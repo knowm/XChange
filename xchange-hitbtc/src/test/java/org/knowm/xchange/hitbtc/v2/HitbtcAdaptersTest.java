@@ -34,8 +34,8 @@ class HitbtcAdaptersTest {
       // Getting balance with two wallets not supported
       accountInfo.getWallet().getBalance(Currency.BTC);
     } catch (Exception e) {
-      assertThat(e instanceof UnsupportedOperationException);
-      assertThat(e.getMessage().equals("2 wallets in account"));
+      assertThat(e instanceof UnsupportedOperationException).isTrue();
+      assertThat(e.getMessage().equals("2 wallets in account")).isTrue();
     }
   }
 

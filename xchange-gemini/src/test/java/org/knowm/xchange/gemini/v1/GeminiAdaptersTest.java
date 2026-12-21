@@ -342,7 +342,7 @@ class GeminiAdaptersTest {
     assertThat(order.getCumulativeAmount()).isEqualTo(new BigDecimal("3"));
     assertThat(order.getCurrencyPair()).isEqualTo(CurrencyPair.BTC_USD);
     assertThat(order.getStatus()).isEqualTo(Order.OrderStatus.FILLED);
-    assertThat(LimitOrder.class.isAssignableFrom(order.getClass()));
+    assertThat(LimitOrder.class.isAssignableFrom(order.getClass())).isTrue();
   }
 
   @Test
@@ -365,7 +365,7 @@ class GeminiAdaptersTest {
     assertThat(order.getCumulativeAmount()).isEqualTo(new BigDecimal("1"));
     assertThat(order.getCurrencyPair()).isEqualTo(CurrencyPair.BTC_USD);
     assertThat(order.getStatus()).isEqualTo(Order.OrderStatus.PARTIALLY_FILLED);
-    assertThat(LimitOrder.class.isAssignableFrom(order.getClass()));
+    assertThat(LimitOrder.class.isAssignableFrom(order.getClass())).isTrue();
   }
 
   @Test
@@ -388,7 +388,7 @@ class GeminiAdaptersTest {
     assertThat(order.getCumulativeAmount()).isEqualTo(new BigDecimal("0"));
     assertThat(order.getCurrencyPair()).isEqualTo(CurrencyPair.BTC_USD);
     assertThat(order.getStatus()).isEqualTo(Order.OrderStatus.OPEN);
-    assertThat(LimitOrder.class.isAssignableFrom(order.getClass()));
+    assertThat(LimitOrder.class.isAssignableFrom(order.getClass())).isTrue();
   }
 
   @Test

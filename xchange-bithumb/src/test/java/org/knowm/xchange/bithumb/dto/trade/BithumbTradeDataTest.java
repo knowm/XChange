@@ -26,7 +26,7 @@ class BithumbTradeDataTest {
     assertThat(response.getStatus()).isEqualTo("0000");
 
     List<BithumbUserTransaction> data = response.getData();
-    assertThat(data.size() == 2);
+    assertThat(data.size() == 2).isTrue();
 
     BithumbUserTransaction transaction = data.get(0);
 
