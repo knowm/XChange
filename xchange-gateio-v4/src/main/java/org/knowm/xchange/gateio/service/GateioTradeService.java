@@ -2,6 +2,7 @@ package org.knowm.xchange.gateio.service;
 
 import jakarta.ws.rs.NotSupportedException;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.Validate;
@@ -9,6 +10,7 @@ import org.knowm.xchange.client.ResilienceRegistries;
 import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.Order.OrderStatus;
+import org.knowm.xchange.dto.account.OpenPositions;
 import org.knowm.xchange.dto.marketdata.Trades.TradeSortType;
 import org.knowm.xchange.dto.trade.*;
 import org.knowm.xchange.gateio.GateioAdapters;
@@ -28,8 +30,12 @@ import org.knowm.xchange.service.trade.params.TradeHistoryParams;
 import org.knowm.xchange.service.trade.params.orders.OpenOrdersParams;
 import org.knowm.xchange.service.trade.params.orders.OrderQueryParamInstrument;
 import org.knowm.xchange.service.trade.params.orders.OrderQueryParams;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class GateioTradeService extends GateioTradeServiceRaw implements TradeService {
+
+  private static final Logger LOG = LoggerFactory.getLogger(GateioTradeService.class);
 
   public GateioTradeService(GateioExchange exchange, ResilienceRegistries resilienceRegistries) {
     super(exchange, resilienceRegistries);
@@ -220,6 +226,49 @@ public class GateioTradeService extends GateioTradeServiceRaw implements TradeSe
     } catch (GateioException e) {
       throw GateioErrorAdapter.adapt(e);
     }
+  }
+
+  /**
+   * Returns the open USDT-settled futures positions. Gate.io addresses positions by settlement
+   * currency, which the {@link TradeService#getOpenPositions()} signature cannot express, so the
+   * default here is {@code usdt}; use {@link #listFuturesPositions(Instrument)} for positions
+   * settled in another currency. In dual (hedge) mode both sides of a contract are returned as
+   * separate entries.
+   */
+  @Override
+  public OpenPositions getOpenPositions() throws IOException {
+    try {
+      return new OpenPositions(
+          listFuturesPositions("usdt").stream()
+              .filter(position -> position.getSize() != null && position.getSize().signum() != 0)
+              .map(
+                  position ->
+                      GateioAdapters.toOpenPosition(
+                          position, contractValue(position.getContract())))
+              .collect(Collectors.toList()));
+    } catch (GateioException e) {
+      throw GateioErrorAdapter.adapt(e);
+    }
+  }
+
+  /**
+   * Returns the contract value for converting a position size from contracts to the base currency,
+   * or {@code null} when the metadata carries none — the adapter then leaves the size in contracts,
+   * which is logged here because the result is easy to misread as a converted amount.
+   */
+  private BigDecimal contractValue(Instrument instrument) {
+    BigDecimal contractValue = null;
+    if (instrument != null
+        && exchange.getExchangeMetaData().getInstruments() != null
+        && exchange.getExchangeMetaData().getInstruments().get(instrument) != null) {
+      contractValue =
+          exchange.getExchangeMetaData().getInstruments().get(instrument).getContractValue();
+    }
+    if (contractValue == null) {
+      LOG.warn(
+          "No contract value metadata for {}, position size will stay in contracts", instrument);
+    }
+    return contractValue;
   }
 
   @Override

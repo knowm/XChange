@@ -12,6 +12,7 @@ import info.bitrich.xchangestream.gateio.dto.response.funding.GateioMultipleTick
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioMultipleOrderFuturesNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioMultipleOrderSpotNotification;
 import info.bitrich.xchangestream.gateio.dto.response.orderbook.*;
+import info.bitrich.xchangestream.gateio.dto.response.position.GateioMultipleFuturesPositionNotification;
 import info.bitrich.xchangestream.gateio.dto.response.ticker.GateioTickerNotification;
 import info.bitrich.xchangestream.gateio.dto.response.trade.GateioFuturesTradeNotification;
 import info.bitrich.xchangestream.gateio.dto.response.trade.GateioTradeNotification;
@@ -48,7 +49,10 @@ import org.knowm.xchange.gateio.config.converter.DoubleSecondsToInstantConverter
       name = Config.FUTURES_USER_ORDERS_CHANNEL),
   @Type(
       value = GateioMultipleTickerAndFundingNotification.class,
-      name = Config.FUTURES_TICKET_AND_FUNDING_CHANNEL)
+      name = Config.FUTURES_TICKET_AND_FUNDING_CHANNEL),
+  @Type(
+      value = GateioMultipleFuturesPositionNotification.class,
+      name = Config.FUTURES_POSITIONS_CHANNEL)
 })
 @Data
 @NoArgsConstructor

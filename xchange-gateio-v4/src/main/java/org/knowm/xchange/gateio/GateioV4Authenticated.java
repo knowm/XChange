@@ -247,6 +247,17 @@ public interface GateioV4Authenticated {
       GateioWithdrawalRequest gateioWithdrawalRequest)
       throws IOException, GateioException;
 
+  @GET
+  @Path("futures/{settle}/positions")
+  List<GateioFuturesPositionResponse> listFuturesPositions(
+      @HeaderParam("KEY") String apiKey,
+      @HeaderParam("Timestamp") SynchronizedValueFactory<Long> timestamp,
+      @HeaderParam("SIGN") ParamsDigest signer,
+      @PathParam("settle") String settle,
+      @QueryParam("contract") String contract,
+      @QueryParam("holding") Boolean holding)
+      throws IOException, GateioException;
+
   @POST
   @Path("futures/{settle}/positions/{contract}/leverage")
   @Consumes(MediaType.APPLICATION_JSON)

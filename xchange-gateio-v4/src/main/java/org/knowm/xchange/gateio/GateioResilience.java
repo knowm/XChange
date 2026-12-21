@@ -39,6 +39,9 @@ public class GateioResilience {
   /** {@code GET /futures/{settle}/orders/{id}} — "others: 200r/10s per endpoint". */
   public static final String GET_FUTURES_ORDER = "getFuturesOrder";
 
+  /** {@code GET /futures/{settle}/positions} — "others: 200r/10s per endpoint". */
+  public static final String GET_POSITIONS = "getPositions";
+
   public static ResilienceRegistries createRegistries(boolean isFutures) {
     ResilienceRegistries registries = new ResilienceRegistries();
     registries
@@ -112,6 +115,7 @@ public class GateioResilience {
     // endpoint, so every endpoint gets its own limiter.
     addRateLimiter(registries, GET_ORDER, 200, 10);
     addRateLimiter(registries, GET_FUTURES_ORDER, 200, 10);
+    addRateLimiter(registries, GET_POSITIONS, 200, 10);
     if (isFutures) {
       registries
           .rateLimiters()

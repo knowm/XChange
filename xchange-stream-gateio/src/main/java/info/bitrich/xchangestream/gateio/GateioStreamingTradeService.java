@@ -15,6 +15,7 @@ import info.bitrich.xchangestream.gateio.dto.GateioUserTradeWsResponse;
 import info.bitrich.xchangestream.gateio.dto.request.userTradePayload.GateioWsOrderPayload;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioSingleOrderFuturesNotification;
 import info.bitrich.xchangestream.gateio.dto.response.order.GateioSingleOrderSpotNotification;
+import info.bitrich.xchangestream.gateio.dto.response.position.GateioSingleFuturesPositionNotification;
 import info.bitrich.xchangestream.gateio.dto.response.usertrade.GateioSingleUserTradeNotification;
 import info.bitrich.xchangestream.gateio.dto.response.wsPlaceOrder.GateioErrorLabels;
 import info.bitrich.xchangestream.gateio.dto.response.wsPlaceOrder.GateioWsCancelOrder;
@@ -30,6 +31,7 @@ import org.knowm.xchange.client.ResilienceRegistries;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.dto.Order;
+import org.knowm.xchange.dto.account.OpenPosition;
 import org.knowm.xchange.dto.meta.ExchangeMetaData;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.MarketOrder;
@@ -100,6 +102,46 @@ public class GateioStreamingTradeService implements StreamingTradeService {
   @Override
   public Observable<Order> getOrderChanges(CurrencyPair currencyPair, Object... args) {
     return getOrderChanges((Instrument) currencyPair);
+  }
+
+  /**
+   * Subscribes to {@code futures.positions} updates. A {@code null} instrument subscribes to the
+   * positions of every contract; a futures contract subscribes to that contract only. In dual
+   * (hedge) mode both sides arrive as separate {@link OpenPosition} values distinguished by their
+   * type, and a closing side is emitted with size zero.
+   */
+  @Override
+  public Observable<OpenPosition> getPositionChanges(Instrument instrument) {
+    if (instrument != null && !(instrument instanceof FuturesContract)) {
+      throw new IllegalArgumentException(
+          "Gate.io positions exist only for a FuturesContract, got: " + instrument);
+    }
+    return service
+        .subscribeChannel(Config.FUTURES_POSITIONS_CHANNEL, instrument)
+        .map(GateioSingleFuturesPositionNotification.class::cast)
+        .map(
+            notification ->
+                GateioStreamingAdapters.toOpenPosition(
+                    notification, contractValue(notification.getResult().getContract())));
+  }
+
+  /**
+   * Returns the contract value for converting a position size from contracts to the base currency,
+   * or {@code null} when the metadata carries none — the adapter then leaves the size in contracts,
+   * which is logged here because the result is easy to misread as a converted amount.
+   */
+  private BigDecimal contractValue(Instrument instrument) {
+    BigDecimal contractValue = null;
+    if (instrument != null
+        && exchangeMetaData.getInstruments() != null
+        && exchangeMetaData.getInstruments().get(instrument) != null) {
+      contractValue = exchangeMetaData.getInstruments().get(instrument).getContractValue();
+    }
+    if (contractValue == null) {
+      LOG.warn(
+          "No contract value metadata for {}, position size will stay in contracts", instrument);
+    }
+    return contractValue;
   }
 
   @Override

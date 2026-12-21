@@ -92,6 +92,38 @@ class GateioFuturesTradeServiceTest extends GateioExchangeWiremock {
     assertThat(orderId).isEqualTo("15675394");
   }
 
+  @Test
+  void get_open_positions_returns_both_hedge_sides() throws Exception {
+    var positions = gateioTradeService.getOpenPositions().getOpenPositions();
+
+    assertThat(positions).hasSize(2);
+    assertThat(positions.get(0).getInstrument()).isEqualTo(btcUsdtPerp);
+    assertThat(positions.get(0).getType())
+        .isEqualTo(org.knowm.xchange.dto.account.OpenPosition.Type.LONG);
+    assertThat(positions.get(0).getSize()).isEqualByComparingTo(BigDecimal.ONE);
+    assertThat(positions.get(0).getUnRealisedPnl()).isEqualByComparingTo(new BigDecimal("100"));
+    assertThat(positions.get(1).getType())
+        .isEqualTo(org.knowm.xchange.dto.account.OpenPosition.Type.SHORT);
+    assertThat(positions.get(1).getSize()).isEqualByComparingTo(new BigDecimal("0.5"));
+  }
+
+  @Test
+  void list_futures_positions_by_instrument() throws Exception {
+    var positions = gateioTradeService.listFuturesPositions(btcUsdtPerp);
+
+    assertThat(positions).hasSize(3);
+    assertThat(positions.get(0).getMode()).isEqualTo("dual_long");
+    assertThat(positions.get(1).getMode()).isEqualTo("dual_short");
+    assertThat(positions.get(2).getSize()).isEqualByComparingTo(BigDecimal.ZERO);
+  }
+
+  @Test
+  void list_futures_positions_by_instrument_other_settle() throws Exception {
+    var positions = gateioTradeService.listFuturesPositions(new FuturesContract("BTC/USD/PERP"));
+
+    assertThat(positions).hasSize(3);
+  }
+
   private static class TestGateioExchange extends GateioExchange {
     public void setExchangeMetaData(ExchangeMetaData exchangeMetaData) {
       this.exchangeMetaData = exchangeMetaData;
