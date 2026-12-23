@@ -54,6 +54,13 @@ public final class GeminiAdapters {
 
   public static final Logger log = LoggerFactory.getLogger(GeminiAdapters.class);
 
+  /** Counter currencies that do not have three letters; Gemini symbols contain no separator. */
+  private static final List<String> LONG_COUNTERS = List.of("GUSD", "RLUSD", "USDC", "USDT");
+
+  /** USD pairs that look like GUSD pairs; add any new base currency that ends in G here. */
+  private static final List<String> USD_PAIRS_ENDING_IN_GUSD =
+      List.of("PAXGUSD", "USDGUSD", "MOODENGUSD");
+
   private GeminiAdapters() {}
 
   public static List<CurrencyPair> adaptCurrencyPairs(Collection<String> GeminiSymbol) {
@@ -67,9 +74,17 @@ public final class GeminiAdapters {
 
   public static CurrencyPair adaptCurrencyPair(String symbol) {
 
-    String tradableIdentifier = symbol.substring(0, symbol.length() - 3).toUpperCase();
-    String transactionCurrency = symbol.substring(symbol.length() - 3).toUpperCase();
-    return new CurrencyPair(tradableIdentifier, transactionCurrency);
+    String pair = symbol.toUpperCase();
+    int counterLength = 3;
+    if (!USD_PAIRS_ENDING_IN_GUSD.contains(pair)) {
+      for (String counter : LONG_COUNTERS) {
+        if (pair.endsWith(counter)) {
+          counterLength = counter.length();
+        }
+      }
+    }
+    int split = pair.length() - counterLength;
+    return new CurrencyPair(pair.substring(0, split), pair.substring(split));
   }
 
   public static String adaptCurrencyPair(CurrencyPair pair) {
