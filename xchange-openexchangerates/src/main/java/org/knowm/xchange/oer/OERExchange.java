@@ -17,9 +17,9 @@ public class OERExchange extends BaseExchange implements Exchange {
   public ExchangeSpecification getDefaultExchangeSpecification() {
 
     ExchangeSpecification exchangeSpecification = new ExchangeSpecification(this.getClass());
-    exchangeSpecification.setPlainTextUri("http://openexchangerates.org");
+    exchangeSpecification.setSslUri("https://openexchangerates.org");
     exchangeSpecification.setHost("openexchangerates.org");
-    exchangeSpecification.setPort(80);
+    exchangeSpecification.setPort(443);
     exchangeSpecification.setExchangeName("Open Exchange Rates");
     exchangeSpecification.setExchangeDescription(
         "Open Exchange Rates is an exchange rate provider for a wide range of currencies.");

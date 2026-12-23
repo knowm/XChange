@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import info.bitrich.xchangestream.service.exception.NotConnectedException;
 import io.reactivex.rxjava3.observers.TestObserver;
 import java.io.IOException;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,18 @@ import org.junit.jupiter.api.Test;
 class NettyStreamingServiceTest {
 
   private final TestService service = new TestService();
+
+  @Test
+  void redactedUriDropsPathAndQueryTokens() {
+    assertThat(
+            NettyStreamingService.redactedUri(
+                URI.create("wss://fstream.binance.com/ws/secretListenKey")))
+        .isEqualTo("wss://fstream.binance.com");
+    assertThat(
+            NettyStreamingService.redactedUri(
+                URI.create("wss://ws-api.kucoin.com:443/endpoint?token=secretToken&connectId=1")))
+        .isEqualTo("wss://ws-api.kucoin.com:443");
+  }
 
   @Test
   void retrySubscribesAfterMessageConstructionFails() {
