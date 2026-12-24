@@ -143,7 +143,7 @@ public final class LoanOrderBook implements Serializable {
         }
 
         floatingRateBids.add(updatedLoanOrder);
-        Collections.sort(fixedRateBids);
+        Collections.sort(floatingRateBids);
         break;
       default:
         break;
