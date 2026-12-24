@@ -331,8 +331,7 @@ public class CoinsphStreamingService extends JsonNettyStreamingService {
       LOG.debug("Listen key keep-alive successful.");
     } catch (IOException e) {
       LOG.error(
-          "Failed to keep-alive listen key {}: {}. Will try to get a new one on next subscription.",
-          listenKey,
+          "Failed to keep-alive listen key: {}. Will try to get a new one on next subscription.",
           e.getMessage(),
           e);
       // Invalidate the key, so it's refreshed on next user data subscription attempt
