@@ -120,7 +120,7 @@ public class OkexPrivateStreamingService extends JsonNettyStreamingService {
         new OkexLoginMessage.LoginArg(
             exchangeSpecification.getApiKey(), passphrase, timestamp, sign);
     message.getArgs().add(loginArg);
-    this.sendMessage(objectMapper.writeValueAsString(message));
+    this.sendSensitiveMessage(objectMapper.writeValueAsString(message));
   }
 
   public void pingPongDisconnectIfConnected() {

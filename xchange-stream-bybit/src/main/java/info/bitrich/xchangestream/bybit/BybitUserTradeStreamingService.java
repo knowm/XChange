@@ -120,7 +120,7 @@ public class BybitUserTradeStreamingService extends JsonNettyStreamingService {
       List<String> args =
           Stream.of(key, String.valueOf(expires), signature).collect(Collectors.toList());
       String message = objectMapper.writeValueAsString(new BybitSubscribeMessage("auth", args));
-      this.sendMessage(message);
+      this.sendSensitiveMessage(message);
     } catch (NoSuchAlgorithmException | InvalidKeyException e) {
       throw new ExchangeException("Invalid API secret", e);
     } catch (JsonProcessingException e) {

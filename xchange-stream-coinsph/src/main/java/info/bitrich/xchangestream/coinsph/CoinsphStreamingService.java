@@ -71,7 +71,7 @@ public class CoinsphStreamingService extends JsonNettyStreamingService {
         throw new IOException("Failed to obtain listenKey for User Data Stream.");
       }
       String actualApiUrl = getUserDataApiUrl(this.listenKey);
-      LOG.info("User Data Stream URL configured: {}", actualApiUrl);
+      LOG.info("User Data Stream URL configured");
       this.uri = java.net.URI.create(actualApiUrl); // Set the URI in the superclass
     } catch (IOException e) {
       LOG.error("Failed to initialize CoinsphStreamingService for User Data: {}", e.getMessage());
@@ -276,7 +276,7 @@ public class CoinsphStreamingService extends JsonNettyStreamingService {
     if (listenKey != null
         && (System.currentTimeMillis() - listenKeyCreateTime)
             < LISTEN_KEY_KEEP_ALIVE_INTERVAL.toMillis() * 1.8) { // 1.8 for some buffer
-      LOG.info("Listen key {} is still valid, not creating a new one.", listenKey);
+      LOG.info("Listen key is still valid, not creating a new one.");
       return;
     }
 
@@ -284,7 +284,7 @@ public class CoinsphStreamingService extends JsonNettyStreamingService {
       LOG.info("Creating new listen key for user data stream.");
       listenKey = accountServiceRaw.createCoinsphListenKey().getListenKey();
       listenKeyCreateTime = System.currentTimeMillis();
-      LOG.info("Obtained listen key: {}", listenKey);
+      LOG.info("Obtained listen key.");
 
       // Schedule keep-alive task
       if (listenKeyKeepAliveExecutor != null) {
@@ -326,13 +326,12 @@ public class CoinsphStreamingService extends JsonNettyStreamingService {
       return;
     }
     try {
-      LOG.info("Keeping alive listen key: {}", listenKey);
+      LOG.info("Keeping alive listen key.");
       accountServiceRaw.keepAliveCoinsphListenKey(listenKey);
-      LOG.debug("Listen key keep-alive successful for {}", listenKey);
+      LOG.debug("Listen key keep-alive successful.");
     } catch (IOException e) {
       LOG.error(
-          "Failed to keep-alive listen key {}: {}. Will try to get a new one on next subscription.",
-          listenKey,
+          "Failed to keep-alive listen key: {}. Will try to get a new one on next subscription.",
           e.getMessage(),
           e);
       // Invalidate the key, so it's refreshed on next user data subscription attempt
@@ -349,10 +348,10 @@ public class CoinsphStreamingService extends JsonNettyStreamingService {
   private void closeListenKey() {
     if (listenKey != null && accountServiceRaw != null) {
       try {
-        LOG.info("Closing listen key: {}", listenKey);
+        LOG.info("Closing listen key.");
         accountServiceRaw.closeCoinsphListenKey(listenKey);
       } catch (IOException e) {
-        LOG.error("Failed to close listen key {}: {}", listenKey, e.getMessage(), e);
+        LOG.error("Failed to close listen key: {}", e.getMessage(), e);
       } finally {
         listenKey = null;
         listenKeyCreateTime = 0;

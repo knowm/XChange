@@ -59,7 +59,7 @@ public class BitgetPrivateStreamingService extends BitgetStreamingService {
                     .signature(BitgetStreamingAuthHelper.sign(timestamp, apiSecret))
                     .build())
             .build();
-    sendMessage(objectMapper.writeValueAsString(bitgetLoginRequest));
+    sendSensitiveMessage(objectMapper.writeValueAsString(bitgetLoginRequest));
   }
 
   @Override

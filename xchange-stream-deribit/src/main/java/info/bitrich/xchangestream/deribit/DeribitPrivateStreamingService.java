@@ -45,7 +45,7 @@ public class DeribitPrivateStreamingService extends DeribitStreamingService {
             .params(Params.builder().clientId(apiKey).clientSecret(apiSecret).build())
             .build();
 
-    sendMessage(objectMapper.writeValueAsString(deribitLoginRequest));
+    sendSensitiveMessage(objectMapper.writeValueAsString(deribitLoginRequest));
   }
 
   @Override

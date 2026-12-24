@@ -148,7 +148,7 @@ public abstract class NettyStreamingService<T> extends ConnectableService {
     return Completable.create(
             completable -> {
               try {
-                LOG.info("Connecting to {}", uri.toString());
+                LOG.info("Connecting to {}", redactedUri(uri));
 
                 String scheme = uri.getScheme() == null ? "ws" : uri.getScheme();
 
@@ -383,7 +383,40 @@ public abstract class NettyStreamingService<T> extends ConnectableService {
 
   public void sendMessage(String message) {
     LOG.debug("Sending message: {}", message);
+    writeMessage(message);
+  }
 
+  /**
+   * Sends a message that contains credentials (API secret, passphrase, signature, token, etc.)
+   * without writing its payload to the log.
+   *
+   * @param message Content of the message to send.
+   */
+  public void sendSensitiveMessage(String message) {
+    LOG.debug("Sending sensitive message (payload redacted)");
+    writeMessage(message);
+  }
+
+  /**
+   * Returns scheme, host and port of the given URI only. Path and query are dropped because some
+   * exchanges embed private tokens there (e.g. Binance listenKey, KuCoin token).
+   */
+  static String redactedUri(URI uri) {
+    if (uri == null) {
+      return "null";
+    }
+    StringBuilder sb = new StringBuilder();
+    if (uri.getScheme() != null) {
+      sb.append(uri.getScheme()).append("://");
+    }
+    sb.append(uri.getHost());
+    if (uri.getPort() != -1) {
+      sb.append(':').append(uri.getPort());
+    }
+    return sb.toString();
+  }
+
+  private void writeMessage(String message) {
     if (webSocketChannel == null || !webSocketChannel.isOpen()) {
       LOG.warn("WebSocket is not open! Call connect first.");
       return;

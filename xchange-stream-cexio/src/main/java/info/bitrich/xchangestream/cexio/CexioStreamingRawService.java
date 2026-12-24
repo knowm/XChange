@@ -251,7 +251,11 @@ public class CexioStreamingRawService extends JsonNettyStreamingService {
     String signature = cexioDigest.createSignature(timestamp, apiKey);
     CexioWebSocketAuthMessage message =
         new CexioWebSocketAuthMessage(new CexioWebSocketAuth(apiKey, signature, timestamp));
-    sendMessage(message);
+    try {
+      sendSensitiveMessage(objectMapper.writeValueAsString(message));
+    } catch (JsonProcessingException e) {
+      LOG.error("Error creating json message: {}", e.getMessage());
+    }
   }
 
   private void pong() {
