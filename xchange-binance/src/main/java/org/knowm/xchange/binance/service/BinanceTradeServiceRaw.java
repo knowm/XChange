@@ -6,6 +6,7 @@ import static org.knowm.xchange.client.ResilienceRegistries.NON_IDEMPOTENT_CALLS
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import org.knowm.xchange.binance.BinanceAdapters;
@@ -22,6 +23,8 @@ import org.knowm.xchange.exceptions.ExchangeException;
 import org.knowm.xchange.instrument.Instrument;
 
 public class BinanceTradeServiceRaw extends BinanceBaseService {
+
+  private static final long MAX_TRADE_HISTORY_WINDOW_MS = Duration.ofHours(24).toMillis();
 
   protected BinanceTradeServiceRaw(
       BinanceExchange exchange, ResilienceRegistries resilienceRegistries) {
@@ -551,6 +554,10 @@ public class BinanceTradeServiceRaw extends BinanceBaseService {
         .call();
   }
 
+  /**
+   * When both timestamps are supplied, spot requests cover at most the first 24 hours of the
+   * requested range. Make additional requests for subsequent days.
+   */
   public List<BinanceTrade> myTradesAllProducts(
       Instrument pair, Long orderId, Long startTime, Long endTime, Long fromId, Integer limit)
       throws BinanceException, IOException {
@@ -572,13 +579,21 @@ public class BinanceTradeServiceRaw extends BinanceBaseService {
           .withRateLimiter(rateLimiter(REQUEST_WEIGHT_RATE_LIMITER), 5)
           .call();
     } else {
+      Long spotEndTime;
+      if (startTime != null
+          && endTime != null
+          && endTime - startTime > MAX_TRADE_HISTORY_WINDOW_MS) {
+        spotEndTime = startTime + MAX_TRADE_HISTORY_WINDOW_MS;
+      } else {
+        spotEndTime = endTime;
+      }
       return decorateApiCall(
               () ->
                   binance.myTrades(
                       BinanceAdapters.toSymbol(pair),
                       orderId,
                       startTime,
-                      endTime,
+                      spotEndTime,
                       fromId,
                       limit,
                       getRecvWindow(),
