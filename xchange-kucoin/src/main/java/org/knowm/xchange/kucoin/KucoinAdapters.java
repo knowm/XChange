@@ -20,6 +20,7 @@ import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -194,7 +195,7 @@ public class KucoinAdapters {
         .instrument(currencyPair)
         .originalAmount(trade.getSize())
         .price(trade.getPrice())
-        .timestamp(new Date(Long.parseLong(trade.getSequence())))
+        .timestamp(new Date(TimeUnit.NANOSECONDS.toMillis(trade.getTime())))
         .type(adaptSide(trade.getSide()))
         .build();
   }
