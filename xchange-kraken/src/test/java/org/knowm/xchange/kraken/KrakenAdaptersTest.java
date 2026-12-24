@@ -324,7 +324,7 @@ class KrakenAdaptersTest {
     assertThat(order.getAveragePrice()).isEqualTo(new BigDecimal("260.23"));
     assertThat(order.getCumulativeAmount()).isEqualTo(new BigDecimal("0.84962599"));
     assertThat(order.getCurrencyPair()).isEqualTo(CurrencyPair.LTC_USD);
-    assertThat(MarketOrder.class.isAssignableFrom(order.getClass()));
+    assertThat(MarketOrder.class.isAssignableFrom(order.getClass())).isTrue();
   }
 
   @Test

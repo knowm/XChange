@@ -42,7 +42,7 @@ class TradeBinanceWebSocketTransactionTest {
     assertThat(rawTrade.getBuyerOrderId()).isEqualByComparingTo(88L);
     assertThat(rawTrade.getSellerOrderId()).isEqualByComparingTo(50L);
     assertThat(rawTrade.getTimestamp()).isEqualByComparingTo(123456785L);
-    assertThat(rawTrade.isBuyerMarketMaker());
-    assertThat(rawTrade.isIgnore());
+    assertThat(rawTrade.isBuyerMarketMaker()).isTrue();
+    assertThat(rawTrade.isIgnore()).isTrue();
   }
 }

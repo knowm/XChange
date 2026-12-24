@@ -59,7 +59,7 @@ public class BithumbAccountDataTest {
     final BithumbResponse<List<BithumbOrderDetail>> bithumbOrderDetailResponse =
         mapper.readValue(is, new TypeReference<BithumbResponse<List<BithumbOrderDetail>>>() {});
 
-    assertThat(bithumbOrderDetailResponse.getStatus().equals("0000"));
+    assertThat(bithumbOrderDetailResponse.getStatus().equals("0000")).isTrue();
     BithumbOrderDetail detail = bithumbOrderDetailResponse.getData().get(0);
 
     assertThat(detail.getOrderDate()).isEqualTo(1572497603668315L);
@@ -70,7 +70,7 @@ public class BithumbAccountDataTest {
     assertThat(detail.getOrderPrice()).isEqualTo(BigDecimal.valueOf(8601000));
     assertThat(detail.getOrderQty()).isEqualTo(BigDecimal.valueOf(0.007));
 
-    assertThat(detail.getContract().size() == 2);
+    assertThat(detail.getContract().size() == 2).isTrue();
     BithumbOrderDetail.Contract contract = detail.getContract().get(0);
 
     assertThat(contract.getTransactionDate()).isEqualTo(1572497603902030L);

@@ -76,7 +76,7 @@ class MercadoBitcoinAdapterTest {
     // verify all fields filled
     assertThat(trades.getTrades().get(0).getId()).isEqualTo("98519");
     assertThat(trades.getTrades().get(0).getPrice().toString()).isEqualTo("1015");
-    assertThat(trades.getTrades().get(0).getType() == OrderType.BID);
+    assertThat(trades.getTrades().get(0).getType() == OrderType.BID).isTrue();
     assertThat(trades.getTrades().get(0).getOriginalAmount()).isEqualTo(new BigDecimal("1"));
     assertThat(trades.getTrades().get(0).getInstrument()).isEqualTo(CurrencyPair.BTC_BRL);
   }
