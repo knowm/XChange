@@ -19,6 +19,7 @@ class CurrencyTest {
   void getInstance() {
     assertThat(Currency.getInstance("BTC")).isEqualTo(Currency.BTC);
     assertThat(Currency.getInstance("btc")).isEqualTo(Currency.BTC);
+    assertThat(Currency.getInstance("inr")).isSameAs(Currency.INR);
     assertThat(Currency.getInstance("BTC")).isEqualTo(new Currency("btc"));
   }
 
@@ -26,6 +27,7 @@ class CurrencyTest {
   void getInstanceNoCreate() {
     assertThat(Currency.getInstanceNoCreate("CNY")).isEqualTo(Currency.CNY);
     assertThat(Currency.getInstanceNoCreate("cny")).isEqualTo(Currency.CNY);
+    assertThat(Currency.getInstanceNoCreate("inr")).isSameAs(Currency.INR);
     assertThat(Currency.getInstanceNoCreate("CNY")).isEqualTo(new Currency("cny"));
   }
 
