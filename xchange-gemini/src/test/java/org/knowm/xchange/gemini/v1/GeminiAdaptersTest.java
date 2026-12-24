@@ -56,6 +56,37 @@ class GeminiAdaptersTest {
   }
 
   @Test
+  void adaptSymbolToCurrencyPair() {
+    assertThat(GeminiAdapters.adaptCurrencyPairs(Arrays.asList("btcusd", "ethbtc", "jitosolsol")))
+        .containsExactly(
+            CurrencyPair.BTC_USD, CurrencyPair.ETH_BTC, new CurrencyPair("JITOSOL", "SOL"));
+
+    // Counter currencies with more than three letters
+    assertThat(
+            GeminiAdapters.adaptCurrencyPairs(
+                Arrays.asList("btcgusd", "btcrlusd", "btcusdc", "btcusdt", "rlusdgusd")))
+        .containsExactly(
+            new CurrencyPair("BTC", "GUSD"),
+            new CurrencyPair("BTC", "RLUSD"),
+            new CurrencyPair("BTC", "USDC"),
+            CurrencyPair.BTC_USDT,
+            new CurrencyPair("RLUSD", "GUSD"));
+
+    // Base currencies ending in G, against USD and against GUSD
+    assertThat(
+            GeminiAdapters.adaptCurrencyPairs(
+                Arrays.asList(
+                    "paxgusd", "paxggusd", "usdgusd", "usdggusd", "moodengusd", "moodenggusd")))
+        .containsExactly(
+            new CurrencyPair("PAXG", "USD"),
+            new CurrencyPair("PAXG", "GUSD"),
+            new CurrencyPair("USDG", "USD"),
+            new CurrencyPair("USDG", "GUSD"),
+            new CurrencyPair("MOODENG", "USD"),
+            new CurrencyPair("MOODENG", "GUSD"));
+  }
+
+  @Test
   void adaptOrderResponseToOrder() throws Exception {
     InputStream resourceAsStream =
         GeminiAdaptersTest.class.getResourceAsStream(
@@ -208,6 +239,20 @@ class GeminiAdaptersTest {
       assertThat(order.getTimestamp().getTime()).isEqualTo(expectedTimestampMillis);
       assertThat(order.getLimitPrice()).isEqualTo(responsesToRetain[i].getPrice());
     }
+  }
+
+  @Test
+  void adaptOrdersToOpenOrdersFiltersByUsdcPair() {
+    CurrencyPair btcUsdc = new CurrencyPair("BTC", "USDC");
+    GeminiOrderStatusResponse[] usdcResponses = initOrderStatusResponses("btcusdc");
+    GeminiOrderStatusResponse[] responses =
+        ArrayUtils.addAll(initOrderStatusResponses("btcusd"), usdcResponses);
+
+    OpenOrders orders = GeminiAdapters.adaptOrders(responses, btcUsdc);
+
+    assertThat(orders.getOpenOrders())
+        .hasSize(usdcResponses.length)
+        .allSatisfy(order -> assertThat(order.getInstrument()).isEqualTo(btcUsdc));
   }
 
   /**
