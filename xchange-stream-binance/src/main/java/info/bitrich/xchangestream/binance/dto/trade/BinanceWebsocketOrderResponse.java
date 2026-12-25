@@ -16,7 +16,7 @@ public class BinanceWebsocketOrderResponse<T> {
   @Value
   @NoArgsConstructor(force = true)
   public static class BinanceError {
-    int code;
+    Integer code;
     String msg;
   }
 }
