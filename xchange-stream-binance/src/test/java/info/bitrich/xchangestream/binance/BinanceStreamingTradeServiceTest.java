@@ -249,6 +249,19 @@ class BinanceStreamingTradeServiceTest {
   }
 
   @Test
+  void testGetUserTradesHasClientOrderId() throws Exception {
+    CurrencyPair currencyPair = new CurrencyPair("ASTR/USDT");
+    TestObserver<UserTrade> testObserver = streamingTradeService.getUserTrades(currencyPair).test();
+
+    executionReportSubject.onNext(executionReportFilled("ASTRUSDT"));
+
+    testObserver.assertNoErrors();
+    testObserver.assertValueCount(1);
+    assertThat(testObserver.values().get(0).getOrderUserReference())
+        .isEqualTo("nNpwwu8V2B5UwBlKIVrQ");
+  }
+
+  @Test
   void testGetUserTradesIgnoresNonTradeExecutionReports() throws Exception {
     CurrencyPair currencyPair = new CurrencyPair("ASTR/USDT");
     TestObserver<UserTrade> testObserver = streamingTradeService.getUserTrades(currencyPair).test();
