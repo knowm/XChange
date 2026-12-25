@@ -1,5 +1,6 @@
 package org.knowm.xchange.dto.meta;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -10,7 +11,6 @@ import lombok.Data;
 import org.knowm.xchange.currency.Currency;
 
 @Data
-@Builder
 public class InstrumentMetaData implements Serializable {
 
   /** Trading fee (fraction) */
@@ -63,6 +63,26 @@ public class InstrumentMetaData implements Serializable {
   /** Date the instrument (e.g. a futures contract) expires. */
   private final Instant expirationDate;
 
+  /** Asset class of this instrument. Null when the exchange does not report one. */
+  private final InstrumentAssetClass assetClass;
+
+  /** Underlying symbol, e.g. AAPL, TSLA, SPY. Null when the exchange does not report one. */
+  private final String underlyingSymbol;
+
+  /**
+   * Market region used to select a trading calendar. Null when the exchange does not report one or
+   * the region is not applicable.
+   */
+  private final MarketRegion marketRegion;
+
+  /**
+   * Multiplier for tokenized spot securities. Null when the exchange does not report one. This is
+   * not the derivative contract value.
+   */
+  private final BigDecimal tokenMultiplier;
+
+  @Builder
+  @JsonCreator
   public InstrumentMetaData(
       @JsonProperty("trading_fee") BigDecimal tradingFee,
       @JsonProperty("fee_tiers") FeeTier[] feeTiers,
@@ -80,7 +100,11 @@ public class InstrumentMetaData implements Serializable {
       @JsonProperty("status") InstrumentStatus status,
       @JsonProperty("listing_date") Instant listingDate,
       @JsonProperty("delisting_date") Instant delistingDate,
-      @JsonProperty("expiration_date") Instant expirationDate) {
+      @JsonProperty("expiration_date") Instant expirationDate,
+      @JsonProperty("asset_class") InstrumentAssetClass assetClass,
+      @JsonProperty("underlying_symbol") String underlyingSymbol,
+      @JsonProperty("market_region") MarketRegion marketRegion,
+      @JsonProperty("token_multiplier") BigDecimal tokenMultiplier) {
     this.tradingFee = tradingFee;
     if (feeTiers != null) {
       Arrays.sort(feeTiers);
@@ -103,5 +127,51 @@ public class InstrumentMetaData implements Serializable {
     this.listingDate = listingDate;
     this.delistingDate = delistingDate;
     this.expirationDate = expirationDate;
+    this.assetClass = assetClass;
+    this.underlyingSymbol = underlyingSymbol;
+    this.marketRegion = marketRegion;
+    this.tokenMultiplier = tokenMultiplier;
+  }
+
+  public InstrumentMetaData(
+      BigDecimal tradingFee,
+      FeeTier[] feeTiers,
+      BigDecimal minimumAmount,
+      BigDecimal maximumAmount,
+      BigDecimal counterMinimumAmount,
+      BigDecimal counterMaximumAmount,
+      Integer priceScale,
+      Integer volumeScale,
+      BigDecimal amountStepSize,
+      BigDecimal priceStepSize,
+      Currency tradingFeeCurrency,
+      boolean marketOrderEnabled,
+      BigDecimal contractValue,
+      InstrumentStatus status,
+      Instant listingDate,
+      Instant delistingDate,
+      Instant expirationDate) {
+    this(
+        tradingFee,
+        feeTiers,
+        minimumAmount,
+        maximumAmount,
+        counterMinimumAmount,
+        counterMaximumAmount,
+        priceScale,
+        volumeScale,
+        amountStepSize,
+        priceStepSize,
+        tradingFeeCurrency,
+        marketOrderEnabled,
+        contractValue,
+        status,
+        listingDate,
+        delistingDate,
+        expirationDate,
+        null,
+        null,
+        null,
+        null);
   }
 }
