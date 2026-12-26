@@ -114,7 +114,7 @@ public class BybitAccountService extends BybitAccountServiceRaw implements Accou
       if (bybitCategory.equals(BybitCategory.OPTION.getValue())
           || bybitCategory.equals(BybitCategory.INVERSE.getValue()))
         throw new IllegalArgumentException("category OPTION and INVERSE not yet implemented");
-      result.putAll(getFeeRates(BybitCategory.valueOf(bybitCategory.toUpperCase())));
+      result.putAll(getFeeRates(BybitCategory.valueOf(bybitCategory.toUpperCase(Locale.ROOT))));
     } else {
       // not fully supported yet
       //      result.putAll(getFeeRates(BybitCategory.OPTION));
