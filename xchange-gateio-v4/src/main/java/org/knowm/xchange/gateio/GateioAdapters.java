@@ -426,7 +426,7 @@ public class GateioAdapters {
       Set<Order.IOrderFlags> flags = limitOrder.getOrderFlags();
       for (var flag : flags)
         if (flag instanceof GateioOrderFlags)
-          builder.timeInForce(((GateioOrderFlags) flag).timeInForce.name().toLowerCase());
+          builder.timeInForce(((GateioOrderFlags) flag).timeInForce.name().toLowerCase(Locale.ROOT));
     }
     BigDecimal size = convertVolumeToContractSize(limitOrder.getOriginalAmount(), contractValue);
     return builder
