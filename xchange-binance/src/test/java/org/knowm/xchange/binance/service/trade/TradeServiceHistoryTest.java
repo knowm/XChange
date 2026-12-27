@@ -10,6 +10,10 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.time.Duration;
 import java.util.Date;
 import java.util.stream.Stream;
@@ -19,8 +23,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.knowm.xchange.binance.AbstractResilienceTest;
 import org.knowm.xchange.binance.BinanceAdapters;
 import org.knowm.xchange.binance.dto.trade.BinanceTradeHistoryParams;
+import org.knowm.xchange.binance.service.BinanceTradeService;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.service.trade.TradeService;
+import org.slf4j.LoggerFactory;
 
 class TradeServiceHistoryTest extends AbstractResilienceTest {
 
@@ -51,8 +57,19 @@ class TradeServiceHistoryTest extends AbstractResilienceTest {
     params.setStartTime(start == null ? null : new Date(start));
     params.setEndTime(end == null ? null : new Date(end));
 
-    service.getTradeHistory(params);
+    Logger logger = (Logger) LoggerFactory.getLogger(BinanceTradeService.class);
+    ListAppender<ILoggingEvent> logs = new ListAppender<>();
+    logs.start();
+    logger.addAppender(logs);
+    try {
+      service.getTradeHistory(params);
+    } finally {
+      logger.detachAppender(logs);
+    }
 
+    boolean clamped = end != null && !end.equals(expectedEnd);
+    assertThat(logs.list.stream().filter(event -> event.getLevel() == Level.WARN))
+        .hasSize(clamped ? 1 : 0);
     verify(1, getRequestedFor(urlPathEqualTo(MY_TRADES)));
     verify(
         getRequestedFor(urlPathEqualTo(MY_TRADES))

@@ -584,6 +584,12 @@ public class BinanceTradeServiceRaw extends BinanceBaseService {
           && endTime != null
           && endTime - startTime > MAX_TRADE_HISTORY_WINDOW_MS) {
         spotEndTime = startTime + MAX_TRADE_HISTORY_WINDOW_MS;
+        LOG.warn(
+            "Binance allows at most 24h per spot trade history request for {}: "
+                + "endTime {} was reduced to {}, later trades are not returned",
+            pair,
+            endTime,
+            spotEndTime);
       } else {
         spotEndTime = endTime;
       }

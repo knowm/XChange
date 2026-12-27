@@ -310,6 +310,13 @@ public class BinanceTradeService extends BinanceTradeServiceRaw implements Trade
     return new Class[] {CancelOrderByIdParams.class, CancelOrderByInstrument.class};
   }
 
+  /**
+   * Returns the user's trades for one instrument.
+   *
+   * <p>Binance accepts at most 24 hours between the start and end time of a spot request. When both
+   * are set on a spot instrument and are further apart, only the first 24 hours after the start time
+   * are returned and a warning is logged. Make one call per day to cover a longer range.
+   */
   @Override
   public UserTrades getTradeHistory(TradeHistoryParams params) throws IOException {
     try {
