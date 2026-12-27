@@ -41,6 +41,16 @@ class HuobiAdaptersTest {
     assertThat(tickers.get(0).getQuoteVolume()).isEqualByComparingTo("0.0331655078");
   }
 
+  @Test
+  void allTickersLeaveOutSymbolsThatAreNotListed() throws IOException {
+    HuobiAllTickersResult result =
+        read("example-all-tickers-unlisted-data.json", HuobiAllTickersResult.class);
+
+    List<Ticker> tickers = HuobiAdapters.adaptAllTickers(result.getResult());
+
+    assertThat(tickers).extracting(Ticker::getInstrument).containsExactly(CurrencyPair.ETH_BTC);
+  }
+
   private <T> T read(String file, Class<T> type) throws IOException {
     try (InputStream in = getClass().getResourceAsStream("/marketdata/" + file)) {
       return mapper.readValue(in, type);
