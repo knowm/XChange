@@ -59,6 +59,7 @@ public class HuobiAdapters {
     builder.last(huobiTicker.getClose());
     builder.high(huobiTicker.getHigh());
     builder.low(huobiTicker.getLow());
+    builder.volume(huobiTicker.getAmount());
     builder.quoteVolume(huobiTicker.getVol());
     builder.timestamp(huobiTicker.getTs());
     builder.instrument(currencyPair);
@@ -84,6 +85,7 @@ public class HuobiAdapters {
                     .last(huobiTicker.getClose())
                     .high(huobiTicker.getHigh())
                     .low(huobiTicker.getLow())
+                    .volume(huobiTicker.getAmount())
                     .quoteVolume(huobiTicker.getVol())
                     .timestamp(huobiTicker.getTs())
                     .build())
