@@ -2,6 +2,7 @@ package org.knowm.xchange.bitso;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import lombok.experimental.UtilityClass;
 import org.knowm.xchange.bitso.dto.funding.BitsoDepositDetails;
@@ -36,7 +37,7 @@ public class BitsoFundingAdapters {
         .blockchainTransactionHash(
             getIfExists(funding.getDetails(), "tx_hash", funding.getTxHash()))
         .type(FundingRecord.Type.DEPOSIT)
-        .status(adaptFundingStatus(funding.getStatus().name().toLowerCase()))
+        .status(adaptFundingStatus(funding.getStatus().name().toLowerCase(Locale.ROOT)))
         .fee(funding.getFee())
         .description(funding.getDetails() != null ? funding.getDetails().toString() : null)
         .build();
@@ -82,7 +83,7 @@ public class BitsoFundingAdapters {
   public static FundingRecord.Status adaptFundingStatus(String status) {
     if (status == null) return FundingRecord.Status.PROCESSING;
 
-    switch (status.toLowerCase()) {
+    switch (status.toLowerCase(Locale.ROOT)) {
       case "pending":
         return FundingRecord.Status.PROCESSING;
       case "complete":
