@@ -12,8 +12,6 @@ import org.knowm.xchange.BaseExchange;
 import org.knowm.xchange.Exchange;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.client.ResilienceRegistries;
-import org.knowm.xchange.currency.Currency;
-import org.knowm.xchange.dto.meta.CurrencyMetaData;
 import org.knowm.xchange.dto.meta.InstrumentMetaData;
 import org.knowm.xchange.exceptions.ExchangeException;
 import org.knowm.xchange.instrument.Instrument;
@@ -96,14 +94,8 @@ public class KucoinExchange extends BaseExchange implements Exchange {
 
     List<KucoinCurrencyResponseV3> currencies = getMarketDataService().getAllKucoinCurrencies();
 
-    Map<Currency, CurrencyMetaData> currencyMetaData =
-        currencies.stream()
-            .collect(
-                Collectors.toMap(
-                    KucoinCurrencyResponseV3::getCurrency, KucoinAdapters::toCurrencyMetaData));
-
     exchangeMetaData.setInstruments(instruments);
-    exchangeMetaData.setCurrencies(currencyMetaData);
+    exchangeMetaData.setCurrencies(KucoinAdapters.toCurrencyMetaData(currencies));
   }
 
   @Override
