@@ -109,9 +109,9 @@ public class OkexStreamingTradeService implements StreamingTradeService {
   }
 
   @Override
-  public Single<Integer> placeLimitOrder(LimitOrder order, Object... args) {
+  public Single<String> placeLimitOrder(LimitOrder order, Object... args) {
     if (privateStreamingService.isLoginDone()) {
-      Observable<Integer> observable =
+      Observable<String> observable =
           privateStreamingService
               .subscribeChannel(String.valueOf(System.nanoTime()), PLACE_ORDER, order)
               .flatMap(
@@ -120,11 +120,7 @@ public class OkexStreamingTradeService implements StreamingTradeService {
                         new TypeReference<>() {};
                     OkexResponse<List<OkexOrderResponse>> response =
                         mapper.treeToValue(node, typeReference);
-                    if (response.getCode().equals("0")) {
-                      return Observable.just(0);
-                    } else {
-                      return Observable.just(Integer.parseInt(response.getData().get(0).getCode()));
-                    }
+                    return Observable.just(orderResult(response));
                   });
       return observable
           .firstOrError()
@@ -139,9 +135,9 @@ public class OkexStreamingTradeService implements StreamingTradeService {
   }
 
   @Override
-  public Single<Integer> placeMarketOrder(MarketOrder order, Object... args) {
+  public Single<String> placeMarketOrder(MarketOrder order, Object... args) {
     if (privateStreamingService.isLoginDone()) {
-      Observable<Integer> observable =
+      Observable<String> observable =
           privateStreamingService
               .subscribeChannel(String.valueOf(System.nanoTime()), PLACE_ORDER, order)
               .flatMap(
@@ -150,11 +146,7 @@ public class OkexStreamingTradeService implements StreamingTradeService {
                         new TypeReference<>() {};
                     OkexResponse<List<OkexOrderResponse>> response =
                         mapper.treeToValue(node, typeReference);
-                    if (response.getCode().equals("0")) {
-                      return Observable.just(0);
-                    } else {
-                      return Observable.just(Integer.parseInt(response.getData().get(0).getCode()));
-                    }
+                    return Observable.just(orderResult(response));
                   });
       return observable
           .firstOrError()
@@ -169,9 +161,9 @@ public class OkexStreamingTradeService implements StreamingTradeService {
   }
 
   @Override
-  public Single<Integer> changeOrder(LimitOrder order, Object... args) {
+  public Single<String> changeOrder(LimitOrder order, Object... args) {
     if (privateStreamingService.isLoginDone()) {
-      Observable<Integer> observable =
+      Observable<String> observable =
           privateStreamingService
               .subscribeChannel(String.valueOf(System.nanoTime()), CHANGE_ORDER, order)
               .flatMap(
@@ -180,11 +172,7 @@ public class OkexStreamingTradeService implements StreamingTradeService {
                         new TypeReference<>() {};
                     OkexResponse<List<OkexOrderResponse>> response =
                         mapper.treeToValue(node, typeReference);
-                    if (response.getCode().equals("0")) {
-                      return Observable.just(0);
-                    } else {
-                      return Observable.just(Integer.parseInt(response.getData().get(0).getCode()));
-                    }
+                    return Observable.just(orderResult(response));
                   });
       return observable
           .firstOrError()
@@ -199,9 +187,9 @@ public class OkexStreamingTradeService implements StreamingTradeService {
   }
 
   @Override
-  public Single<Integer> cancelOrder(CancelOrderParams params, Object... args) {
+  public Single<String> cancelOrder(CancelOrderParams params, Object... args) {
     if (privateStreamingService.isLoginDone()) {
-      Observable<Integer> observable =
+      Observable<String> observable =
           privateStreamingService
               .subscribeChannel(String.valueOf(System.nanoTime()), CANCEL_ORDER, params)
               .flatMap(
@@ -210,11 +198,7 @@ public class OkexStreamingTradeService implements StreamingTradeService {
                         new TypeReference<>() {};
                     OkexResponse<List<OkexOrderResponse>> response =
                         mapper.treeToValue(node, typeReference);
-                    if (response.getCode().equals("0")) {
-                      return Observable.just(0);
-                    } else {
-                      return Observable.just(Integer.parseInt(response.getData().get(0).getCode()));
-                    }
+                    return Observable.just(orderResult(response));
                   });
       return observable
           .firstOrError()
@@ -226,5 +210,35 @@ public class OkexStreamingTradeService implements StreamingTradeService {
     } else {
       throw new UnsupportedOperationException("privateStreamingService not authorized");
     }
+  }
+
+  private static String orderResult(OkexResponse<List<OkexOrderResponse>> response) {
+    if (response == null) {
+      return "-1";
+    }
+    String dataCode = null;
+    String dataMessage = null;
+    if (response.getData() != null && !response.getData().isEmpty()) {
+      OkexOrderResponse orderResponse = response.getData().get(0);
+      if (orderResponse != null) {
+        dataCode = orderResponse.getCode();
+        dataMessage = orderResponse.getMessage();
+      }
+    }
+    boolean topSuccess = "0".equals(response.getCode());
+    boolean dataSuccess = dataCode == null || dataCode.isBlank() || "0".equals(dataCode);
+    if (topSuccess && dataSuccess) {
+      return "0";
+    }
+    String errorCode = !dataSuccess ? dataCode : (!topSuccess ? response.getCode() : null);
+    if (errorCode != null && !errorCode.isBlank()) {
+      return errorCode;
+    }
+    String errorMessage =
+        dataMessage != null && !dataMessage.isBlank() ? dataMessage : response.getMsg();
+    if (errorMessage != null && !errorMessage.isBlank()) {
+      return errorMessage;
+    }
+    return "-1";
   }
 }

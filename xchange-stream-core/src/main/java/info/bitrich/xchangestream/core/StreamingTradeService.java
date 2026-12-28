@@ -94,9 +94,10 @@ public interface StreamingTradeService {
    * @param marketOrder The details of the market order, including the instrument, amount, and side
    *     (buy/sell).
    * @param args Optional additional arguments that may be required by specific exchanges.
-   * @return A {@link Single} that emits the operation result code, typically 0 for success.
+   * @return A {@link Single} that emits {@code "0"} for success, the exchange error code or text
+   *     otherwise, or {@code "-1"} when neither is available.
    */
-  default Single<Integer> placeMarketOrder(MarketOrder marketOrder, Object... args) {
+  default Single<String> placeMarketOrder(MarketOrder marketOrder, Object... args) {
     throw new NotYetImplementedForExchangeException("placeMarketOrder");
   }
 
@@ -107,9 +108,10 @@ public interface StreamingTradeService {
    * @param limitOrder The details of the limit order, including instrument, price, volume, and side
    *     (buy/sell).
    * @param args Optional additional arguments that may be required by specific exchanges.
-   * @return A {@link Single} that emits the operation result code, typically 0 for success.
+   * @return A {@link Single} that emits {@code "0"} for success, the exchange error code or text
+   *     otherwise, or {@code "-1"} when neither is available.
    */
-  default Single<Integer> placeLimitOrder(LimitOrder limitOrder, Object... args) {
+  default Single<String> placeLimitOrder(LimitOrder limitOrder, Object... args) {
     throw new NotYetImplementedForExchangeException("placeLimitOrder");
   }
 
@@ -121,9 +123,10 @@ public interface StreamingTradeService {
    * @param order The limit order to be modified, including the updated details such as price or/and
    *     volume.
    * @param args Optional additional arguments that may be required by specific exchanges.
-   * @return A {@link Single} that emits the operation result code, typically 0 for success.
+   * @return A {@link Single} that emits {@code "0"} for success, the exchange error code or text
+   *     otherwise, or {@code "-1"} when neither is available.
    */
-  default Single<Integer> changeOrder(LimitOrder order, Object... args) {
+  default Single<String> changeOrder(LimitOrder order, Object... args) {
     throw new NotYetImplementedForExchangeException("changeOrder");
   }
 
@@ -134,9 +137,10 @@ public interface StreamingTradeService {
    * @param params An object implementing {@link CancelOrderParams} that contains order ID or user
    *     reference ID.
    * @param args Optional additional arguments that may be required by specific exchanges.
-   * @return A {@link Single} that emits the operation result code, typically 0 for success.
+   * @return A {@link Single} that emits {@code "0"} for success, the exchange error code or text
+   *     otherwise, or {@code "-1"} when neither is available.
    */
-  default Single<Integer> cancelOrder(CancelOrderParams params, Object... args) {
+  default Single<String> cancelOrder(CancelOrderParams params, Object... args) {
     throw new NotYetImplementedForExchangeException("cancelOrder");
   }
 }

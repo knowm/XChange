@@ -46,21 +46,16 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
   }
 
   @Override
-  public Single<Integer> placeMarketOrder(MarketOrder order, Object... args) {
+  public Single<String> placeMarketOrder(MarketOrder order, Object... args) {
     BybitCategory category = BybitAdapters.getCategory(order.getInstrument());
-    Observable<Integer> observable =
+    Observable<String> observable =
         userTradeService
             .subscribeChannel(ORDER_CREATE, order, String.valueOf(System.nanoTime()), category)
             .flatMap(
                 node -> {
                   BybitStreamOrderResponse response =
                       mapper.treeToValue(node, BybitStreamOrderResponse.class);
-                  if (response != null && response.getRetCode() == 0) {
-                    return Observable.just(0);
-                  } else {
-                    assert response != null;
-                    return Observable.just(response.getRetCode());
-                  }
+                  return Observable.just(orderResult(response));
                 });
     return observable
         .firstElement()
@@ -69,21 +64,16 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
   }
 
   @Override
-  public Single<Integer> placeLimitOrder(LimitOrder order, Object... args) {
+  public Single<String> placeLimitOrder(LimitOrder order, Object... args) {
     BybitCategory category = BybitAdapters.getCategory(order.getInstrument());
-    Observable<Integer> observable =
+    Observable<String> observable =
         userTradeService
             .subscribeChannel(ORDER_CREATE, order, String.valueOf(System.nanoTime()), category)
             .flatMap(
                 node -> {
                   BybitStreamOrderResponse response =
                       mapper.treeToValue(node, BybitStreamOrderResponse.class);
-                  if (response != null && response.getRetCode() == 0) {
-                    return Observable.just(0);
-                  } else {
-                    assert response != null;
-                    return Observable.just(response.getRetCode());
-                  }
+                  return Observable.just(orderResult(response));
                 });
     return observable
         .firstElement()
@@ -92,21 +82,16 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
   }
 
   @Override
-  public Single<Integer> changeOrder(LimitOrder order, Object... args) {
+  public Single<String> changeOrder(LimitOrder order, Object... args) {
     BybitCategory category = BybitAdapters.getCategory(order.getInstrument());
-    Observable<Integer> observable =
+    Observable<String> observable =
         userTradeService
             .subscribeChannel(ORDER_CHANGE, order, String.valueOf(System.nanoTime()), category)
             .flatMap(
                 node -> {
                   BybitStreamOrderResponse response =
                       mapper.treeToValue(node, BybitStreamOrderResponse.class);
-                  if (response != null && response.getRetCode() == 0) {
-                    return Observable.just(0);
-                  } else {
-                    assert response != null;
-                    return Observable.just(response.getRetCode());
-                  }
+                  return Observable.just(orderResult(response));
                 });
     return observable
         .firstElement()
@@ -114,10 +99,10 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
         .toSingle();
   }
 
-  public Single<List<Integer>> batchChangeOrder(List<LimitOrder> orders) {
+  public Single<List<String>> batchChangeOrder(List<LimitOrder> orders) {
     BybitCategory category = BybitAdapters.getCategory(orders.get(0).getInstrument());
     try {
-      Observable<List<Integer>> observable =
+      Observable<List<String>> observable =
           userTradeService
               .subscribeChannel(
                   BATCH_ORDER_CHANGE,
@@ -128,16 +113,7 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
                   node -> {
                     BybitStreamOrderResponse response =
                         mapper.treeToValue(node, BybitStreamOrderResponse.class);
-                    if (response.getRetCode() == 0) {
-                      List<Integer> list = new ArrayList<>();
-                      response
-                          .getRetExtInfo()
-                          .getList()
-                          .forEach(retExtInfo -> list.add(Integer.valueOf(retExtInfo.getCode())));
-                      return Observable.just(list);
-                    } else {
-                      return Observable.just(List.of(response.getRetCode()));
-                    }
+                    return Observable.just(batchOrderResult(response));
                   });
       return observable
           .firstElement()
@@ -149,10 +125,10 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
   }
 
   @Override
-  public Single<Integer> cancelOrder(CancelOrderParams params, Object... args) {
+  public Single<String> cancelOrder(CancelOrderParams params, Object... args) {
     BybitCancelOrderParams bybitParams = (BybitCancelOrderParams) params;
     BybitCategory category = BybitAdapters.getCategory(bybitParams.getInstrument());
-    Observable<Integer> observable =
+    Observable<String> observable =
         userTradeService
             .subscribeChannel(
                 ORDER_CANCEL, bybitParams, String.valueOf(System.nanoTime()), category)
@@ -160,12 +136,7 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
                 node -> {
                   BybitStreamOrderResponse response =
                       mapper.treeToValue(node, BybitStreamOrderResponse.class);
-                  if (response != null && response.getRetCode() == 0) {
-                    return Observable.just(0);
-                  } else {
-                    assert response != null;
-                    return Observable.just(response.getRetCode());
-                  }
+                  return Observable.just(orderResult(response));
                 });
     return observable
         .firstElement()
@@ -173,12 +144,12 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
         .toSingle();
   }
 
-  public Single<List<Integer>> batchCancelOrder(List<CancelOrderParams> params) {
+  public Single<List<String>> batchCancelOrder(List<CancelOrderParams> params) {
     List<BybitCancelOrderParams> bybitParams = new ArrayList<>();
     params.forEach(d -> bybitParams.add((BybitCancelOrderParams) d));
     BybitCategory category = BybitAdapters.getCategory(bybitParams.get(0).getInstrument());
     try {
-      Observable<List<Integer>> observable =
+      Observable<List<String>> observable =
           userTradeService
               .subscribeChannel(
                   BybitUserTradeStreamingService.BATCH_ORDER_CANCEL,
@@ -189,16 +160,7 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
                   node -> {
                     BybitStreamOrderResponse response =
                         mapper.treeToValue(node, BybitStreamOrderResponse.class);
-                    if (response.getRetCode() == 0) {
-                      List<Integer> list = new ArrayList<>();
-                      response
-                          .getRetExtInfo()
-                          .getList()
-                          .forEach(retExtInfo -> list.add(Integer.valueOf(retExtInfo.getCode())));
-                      return Observable.just(list);
-                    } else {
-                      return Observable.just(List.of(response.getRetCode()));
-                    }
+                    return Observable.just(batchOrderResult(response));
                   });
       return observable
           .firstElement()
@@ -234,6 +196,44 @@ public class BybitStreamingTradeService extends BybitBaseService implements Stre
   @Override
   public Observable<Order> getOrderChanges(CurrencyPair pair, Object... args) {
     return getOrderChanges((Instrument) pair, args);
+  }
+
+  private static List<String> batchOrderResult(BybitStreamOrderResponse response) {
+    if (response != null && Integer.valueOf(0).equals(response.getRetCode())) {
+      if (response.getRetExtInfo() == null
+          || response.getRetExtInfo().getList() == null
+          || response.getRetExtInfo().getList().isEmpty()) {
+        return List.of("-1");
+      }
+      List<String> list = new ArrayList<>();
+      response
+          .getRetExtInfo()
+          .getList()
+          .forEach(item -> list.add(errorResult(item.getCode(), item.getMsg())));
+      return list;
+    }
+    return List.of(orderResult(response));
+  }
+
+  private static String orderResult(BybitStreamOrderResponse response) {
+    if (response != null && Integer.valueOf(0).equals(response.getRetCode())) {
+      return "0";
+    }
+    String code =
+        response != null && response.getRetCode() != null
+            ? String.valueOf(response.getRetCode())
+            : null;
+    return errorResult(code, response != null ? response.getRetMsg() : null);
+  }
+
+  private static String errorResult(String errorCode, String errorMessage) {
+    if (errorCode != null && !errorCode.isBlank()) {
+      return errorCode;
+    }
+    if (errorMessage != null && !errorMessage.isBlank()) {
+      return errorMessage;
+    }
+    return "-1";
   }
 
   public Observable<OpenPosition> getPositionChanges(BybitCategory category) {

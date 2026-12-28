@@ -6,6 +6,8 @@ import static info.bitrich.xchangestream.binance.dto.BaseBinanceWebSocketTransac
 import static info.bitrich.xchangestream.binance.dto.BaseBinanceWebSocketTransaction.BinanceWebSocketTypes.TRADE_LITE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -13,6 +15,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import info.bitrich.xchangestream.binance.dto.BaseBinanceWebSocketTransaction.BinanceWebSocketTypes;
+import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.observers.TestObserver;
 import io.reactivex.rxjava3.subjects.PublishSubject;
 import java.io.InputStream;
@@ -28,6 +31,7 @@ import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.derivative.FuturesContract;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.account.OpenPosition;
+import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.MarketOrder;
 import org.knowm.xchange.dto.trade.UserTrade;
 
@@ -362,6 +366,74 @@ class BinanceStreamingTradeServiceTest {
         .isFalse();
     assertThat(BinanceStreamingTradeService.matchesInstrument(null, new CurrencyPair("BTC/USDT")))
         .isFalse();
+  }
+
+  @Test
+  void placeOrder_returnsZeroOnSuccess() throws Exception {
+    BinanceUserTradeStreamingService tradeService = mock(BinanceUserTradeStreamingService.class);
+    when(tradeService.isAuthorized()).thenReturn(true);
+    when(tradeService.subscribeChannel(anyString(), eq("order.place"), any()))
+        .thenReturn(Observable.just(mapper.readTree("{\"status\":200,\"result\":{}}")));
+    streamingTradeService.setBinanceUserTradeStreamingService(tradeService);
+
+    streamingTradeService.placeLimitOrder(limitOrder()).test().assertComplete().assertValue("0");
+  }
+
+  @Test
+  void placeOrder_returnsErrorCodeAsString() throws Exception {
+    BinanceUserTradeStreamingService tradeService = mock(BinanceUserTradeStreamingService.class);
+    when(tradeService.isAuthorized()).thenReturn(true);
+    when(tradeService.subscribeChannel(anyString(), eq("order.place"), any()))
+        .thenReturn(
+            Observable.just(
+                mapper.readTree(
+                    "{\"status\":400,\"error\":{\"code\":-2010,"
+                        + "\"msg\":\"Account has insufficient balance\"}}")));
+    streamingTradeService.setBinanceUserTradeStreamingService(tradeService);
+
+    streamingTradeService
+        .placeLimitOrder(limitOrder())
+        .test()
+        .assertComplete()
+        .assertValue("-2010");
+  }
+
+  @Test
+  void placeOrder_returnsErrorMessageWhenCodeIsMissing() throws Exception {
+    BinanceUserTradeStreamingService tradeService = mock(BinanceUserTradeStreamingService.class);
+    when(tradeService.isAuthorized()).thenReturn(true);
+    when(tradeService.subscribeChannel(anyString(), eq("order.place"), any()))
+        .thenReturn(
+            Observable.just(
+                mapper.readTree("{\"status\":400,\"error\":{\"msg\":\"Insufficient balance\"}}")));
+    streamingTradeService.setBinanceUserTradeStreamingService(tradeService);
+
+    streamingTradeService
+        .placeLimitOrder(limitOrder())
+        .test()
+        .assertComplete()
+        .assertValue("Insufficient balance");
+  }
+
+  @Test
+  void placeOrder_returnsMinusOneWhenErrorIsMissing() throws Exception {
+    BinanceUserTradeStreamingService tradeService = mock(BinanceUserTradeStreamingService.class);
+    when(tradeService.isAuthorized()).thenReturn(true);
+    when(tradeService.subscribeChannel(anyString(), eq("order.place"), any()))
+        .thenReturn(Observable.just(mapper.readTree("{\"status\":400}")));
+    streamingTradeService.setBinanceUserTradeStreamingService(tradeService);
+
+    streamingTradeService.placeLimitOrder(limitOrder()).test().assertComplete().assertValue("-1");
+  }
+
+  private LimitOrder limitOrder() {
+    return new LimitOrder(
+        Order.OrderType.BID,
+        new BigDecimal("1"),
+        CurrencyPair.BTC_USDT,
+        "1",
+        new Date(),
+        new BigDecimal("100"));
   }
 
   private JsonNode executionReportFilled(String symbol) throws Exception {

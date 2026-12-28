@@ -15,7 +15,7 @@ import org.knowm.xchange.bybit.dto.trade.BybitOrderResponse;
 @JsonInclude(Include.NON_NULL)
 public class BybitStreamOrderResponse {
   private final String reqId;
-  private final int retCode;
+  private final Integer retCode;
   private final String retMsg;
   private final String op;
   private final BybitOrderResponse data;

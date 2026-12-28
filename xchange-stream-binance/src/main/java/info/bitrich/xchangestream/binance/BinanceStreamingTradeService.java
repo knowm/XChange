@@ -221,16 +221,16 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
   }
 
   @Override
-  public Single<Integer> placeMarketOrder(MarketOrder order, Object... args) {
+  public Single<String> placeMarketOrder(MarketOrder order, Object... args) {
     return placeOrder(order);
   }
 
   @Override
-  public Single<Integer> placeLimitOrder(LimitOrder order, Object... args) {
+  public Single<String> placeLimitOrder(LimitOrder order, Object... args) {
     return placeOrder(order);
   }
 
-  public Single<Integer> placeOrder(Order order) {
+  public Single<String> placeOrder(Order order) {
     if (binanceUserTradeStreamingService.isAuthorized()) {
       if (exchange.isFuturesEnabled()) {
         return placeOrderInternal(order)
@@ -271,7 +271,7 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
     }
   }
 
-  private Observable<Integer> placeOrderInternal(Order order) {
+  private Observable<String> placeOrderInternal(Order order) {
     return binanceUserTradeStreamingService
         .subscribeChannel(String.valueOf(System.nanoTime()), "order.place", order)
         .flatMap(
@@ -280,17 +280,16 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
                   new TypeReference<>() {};
               BinanceWebsocketOrderResponse<BinanceNewOrder> response =
                   mapper.treeToValue(node, typeReference);
-              if (response.getStatus() == 200) {
-                return Observable.just(0);
+              if (response != null && response.getStatus() == 200) {
+                return Observable.just("0");
               } else {
-                assert response.getError() != null;
-                return Observable.just(response.getError().getCode());
+                return Observable.just(errorResult(response));
               }
             });
   }
 
   @Override
-  public Single<Integer> changeOrder(LimitOrder limitOrder, Object... args) {
+  public Single<String> changeOrder(LimitOrder limitOrder, Object... args) {
     if (binanceUserTradeStreamingService.isAuthorized()) {
       if (exchange.isFuturesEnabled()) {
         return binanceUserTradeStreamingService
@@ -301,11 +300,10 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
                       new TypeReference<>() {};
                   BinanceWebsocketOrderResponse<BinanceNewOrder> response =
                       mapper.treeToValue(node, typeReference);
-                  if (response.getStatus() == 200) {
-                    return Observable.just(0);
+                  if (response != null && response.getStatus() == 200) {
+                    return Observable.just("0");
                   } else {
-                    assert response.getError() != null;
-                    return Observable.just(response.getError().getCode());
+                    return Observable.just(errorResult(response));
                   }
                 })
             .firstOrError()
@@ -331,11 +329,10 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
                       typeReference = new TypeReference<>() {};
                   BinanceWebsocketOrderResponse<BinanceWebsocketOrderCancelAndReplaceResponse>
                       response = mapper.treeToValue(node, typeReference);
-                  if (response.getStatus() == 200) {
-                    return Observable.just(0);
+                  if (response != null && response.getStatus() == 200) {
+                    return Observable.just("0");
                   } else {
-                    assert response.getError() != null;
-                    return Observable.just(response.getError().getCode());
+                    return Observable.just(errorResult(response));
                   }
                 })
             .firstOrError()
@@ -359,10 +356,10 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
   }
 
   @Override
-  public Single<Integer> cancelOrder(CancelOrderParams orderParams, Object... args) {
+  public Single<String> cancelOrder(CancelOrderParams orderParams, Object... args) {
     if (binanceUserTradeStreamingService.isAuthorized()) {
       if (exchange.isFuturesEnabled() || exchange.isSpotEnabled()) {
-        Observable<Integer> observable =
+        Observable<String> observable =
             binanceUserTradeStreamingService
                 .subscribeChannel(String.valueOf(System.nanoTime()), "order.cancel", orderParams)
                 .flatMap(
@@ -371,11 +368,10 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
                           new TypeReference<>() {};
                       BinanceWebsocketOrderResponse<BinanceNewOrder> response =
                           mapper.treeToValue(node, typeReference);
-                      if (response.getStatus() == 200) {
-                        return Observable.just(0);
+                      if (response != null && response.getStatus() == 200) {
+                        return Observable.just("0");
                       } else {
-                        assert response.getError() != null;
-                        return Observable.just(response.getError().getCode());
+                        return Observable.just(errorResult(response));
                       }
                     });
         return observable
@@ -389,6 +385,25 @@ public class BinanceStreamingTradeService implements StreamingTradeService {
     } else {
       throw new UnsupportedOperationException("binanceUserTradeStreamingService not authorized");
     }
+  }
+
+  private static String errorResult(BinanceWebsocketOrderResponse<?> response) {
+    if (response == null || response.getError() == null) {
+      return "-1";
+    }
+    BinanceWebsocketOrderResponse.BinanceError error = response.getError();
+    String code = error.getCode() != null ? String.valueOf(error.getCode()) : null;
+    return orderResult(code, error.getMsg());
+  }
+
+  private static String orderResult(String errorCode, String errorMessage) {
+    if (errorCode != null && !errorCode.isBlank()) {
+      return errorCode;
+    }
+    if (errorMessage != null && !errorMessage.isBlank()) {
+      return errorMessage;
+    }
+    return "-1";
   }
 
   /** Registers subsriptions with the streaming service for the given products. */

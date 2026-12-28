@@ -47,6 +47,7 @@ import org.knowm.xchange.dto.trade.MarketOrder;
 import org.knowm.xchange.dto.trade.UserTrade;
 import org.knowm.xchange.gateio.GateioResilience;
 import org.knowm.xchange.instrument.Instrument;
+import org.knowm.xchange.service.trade.params.DefaultCancelOrderByInstrumentAndIdParams;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -359,12 +360,12 @@ class GateioStreamingTradeServiceTest {
             "1",
             new Date(),
             new BigDecimal("100"));
-    Single<Integer> single = gateioStreamingTradeService.placeLimitOrder(order);
+    Single<String> single = gateioStreamingTradeService.placeLimitOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(-1);
+    testObserver.assertValue("PARAM_ERROR");
   }
 
   @Test
@@ -411,15 +412,15 @@ class GateioStreamingTradeServiceTest {
             "1",
             new Date(),
             new BigDecimal("100"));
-    Single<Integer> single = gateioStreamingTradeService.placeLimitOrder(order);
+    Single<String> single = gateioStreamingTradeService.placeLimitOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     subject.onNext(ackNode);
     subject.onNext(resultNode);
 
     testObserver.awaitDone(ws_timeout.toMillis() + 500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(0);
+    testObserver.assertValue("0");
   }
 
   @Test
@@ -469,15 +470,15 @@ class GateioStreamingTradeServiceTest {
             "1",
             new Date(),
             new BigDecimal("100"));
-    Single<Integer> single = gateioStreamingTradeService.placeLimitOrder(order);
+    Single<String> single = gateioStreamingTradeService.placeLimitOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     subject.onNext(ackNode);
     subject.onNext(errorNode);
 
     testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(2);
+    testObserver.assertValue("INVALID_PARAM_VALUE");
   }
 
   @Test
@@ -510,9 +511,9 @@ class GateioStreamingTradeServiceTest {
             "1",
             new Date(),
             new BigDecimal("100"));
-    Single<Integer> single = gateioStreamingTradeService.placeLimitOrder(order);
+    Single<String> single = gateioStreamingTradeService.placeLimitOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     subject.onNext(ackNode);
 
     testObserver.awaitDone(ws_timeout.toMillis() + 500, TimeUnit.MILLISECONDS);
@@ -548,13 +549,13 @@ class GateioStreamingTradeServiceTest {
             "1",
             new Date(),
             new BigDecimal("100"));
-    Single<Integer> single = gateioStreamingTradeService.placeLimitOrder(order);
+    Single<String> single = gateioStreamingTradeService.placeLimitOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
 
     testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(-1);
+    testObserver.assertValue("-1");
   }
 
   @Test
@@ -583,12 +584,12 @@ class GateioStreamingTradeServiceTest {
 
     MarketOrder order =
         new MarketOrder(OrderType.BID, new BigDecimal("1"), instrumentFuture, "1", new Date());
-    Single<Integer> single = gateioStreamingTradeService.placeMarketOrder(order);
+    Single<String> single = gateioStreamingTradeService.placeMarketOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(1);
+    testObserver.assertValue("INSUFFICIENT_AVAILABLE");
   }
 
   @Test
@@ -629,15 +630,15 @@ class GateioStreamingTradeServiceTest {
 
     MarketOrder order =
         new MarketOrder(OrderType.BID, new BigDecimal("1"), instrumentFuture, "1", new Date());
-    Single<Integer> single = gateioStreamingTradeService.placeMarketOrder(order);
+    Single<String> single = gateioStreamingTradeService.placeMarketOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     subject.onNext(ackNode);
     subject.onNext(resultNode);
 
     testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(0);
+    testObserver.assertValue("0");
   }
 
   @Test
@@ -681,15 +682,15 @@ class GateioStreamingTradeServiceTest {
 
     MarketOrder order =
         new MarketOrder(OrderType.BID, new BigDecimal("1"), instrumentFuture, "1", new Date());
-    Single<Integer> single = gateioStreamingTradeService.placeMarketOrder(order);
+    Single<String> single = gateioStreamingTradeService.placeMarketOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     subject.onNext(ackNode);
     subject.onNext(errorNode);
 
     testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(2);
+    testObserver.assertValue("INVALID_PARAM_VALUE");
   }
 
   @Test
@@ -716,9 +717,9 @@ class GateioStreamingTradeServiceTest {
 
     MarketOrder order =
         new MarketOrder(OrderType.BID, new BigDecimal("1"), instrumentFuture, "1", new Date());
-    Single<Integer> single = gateioStreamingTradeService.placeMarketOrder(order);
+    Single<String> single = gateioStreamingTradeService.placeMarketOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     subject.onNext(ackNode);
 
     testObserver.awaitDone(ws_timeout.toMillis() + 500, TimeUnit.MILLISECONDS);
@@ -748,13 +749,13 @@ class GateioStreamingTradeServiceTest {
 
     MarketOrder order =
         new MarketOrder(OrderType.BID, new BigDecimal("1"), instrumentFuture, "1", new Date());
-    Single<Integer> single = gateioStreamingTradeService.placeMarketOrder(order);
+    Single<String> single = gateioStreamingTradeService.placeMarketOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
 
     testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(-1);
+    testObserver.assertValue("-1");
   }
 
   @Test
@@ -800,12 +801,12 @@ class GateioStreamingTradeServiceTest {
             "1852454420",
             new Date(),
             new BigDecimal("65000"));
-    Single<Integer> single = gateioStreamingTradeService.changeOrder(order);
+    Single<String> single = gateioStreamingTradeService.changeOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(0);
+    testObserver.assertValue("0");
   }
 
   @Test
@@ -823,9 +824,9 @@ class GateioStreamingTradeServiceTest {
             "1852454420",
             new Date(),
             new BigDecimal("65000"));
-    Single<Integer> single = gateioStreamingTradeService.changeOrder(order);
+    Single<String> single = gateioStreamingTradeService.changeOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     testObserver.awaitDone(ws_timeout.toMillis() + 500, TimeUnit.MILLISECONDS);
     testObserver.assertError(TimeoutException.class);
   }
@@ -862,12 +863,12 @@ class GateioStreamingTradeServiceTest {
             "1852454420",
             new Date(),
             new BigDecimal("65000"));
-    Single<Integer> single = gateioStreamingTradeService.changeOrder(order);
+    Single<String> single = gateioStreamingTradeService.changeOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(1);
+    testObserver.assertValue("INSUFFICIENT_AVAILABLE");
   }
 
   @Test
@@ -902,12 +903,12 @@ class GateioStreamingTradeServiceTest {
             "1852454420",
             new Date(),
             new BigDecimal("65000"));
-    Single<Integer> single = gateioStreamingTradeService.changeOrder(order);
+    Single<String> single = gateioStreamingTradeService.changeOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(-1);
+    testObserver.assertValue("ORDER_NOT_FOUND");
   }
 
   @Test
@@ -990,12 +991,12 @@ class GateioStreamingTradeServiceTest {
             "123456",
             new Date(),
             new BigDecimal("1686"));
-    Single<Integer> single = gateioStreamingTradeService.changeOrder(order);
+    Single<String> single = gateioStreamingTradeService.changeOrder(order);
 
-    TestObserver<Integer> testObserver = single.test();
+    TestObserver<String> testObserver = single.test();
     testObserver.awaitDone(500, TimeUnit.MILLISECONDS);
     testObserver.assertComplete();
-    testObserver.assertValue(0);
+    testObserver.assertValue("0");
   }
 
   @Test
@@ -1030,7 +1031,7 @@ class GateioStreamingTradeServiceTest {
         .test()
         .awaitDone(500, TimeUnit.MILLISECONDS)
         .assertComplete()
-        .assertValue(-1);
+        .assertValue("-1");
   }
 
   @Test
@@ -1053,7 +1054,7 @@ class GateioStreamingTradeServiceTest {
         .test()
         .awaitDone(500, TimeUnit.MILLISECONDS)
         .assertComplete()
-        .assertValue(-1);
+        .assertValue("-1");
   }
 
   @Test
@@ -1088,7 +1089,144 @@ class GateioStreamingTradeServiceTest {
         .test()
         .awaitDone(500, TimeUnit.MILLISECONDS)
         .assertComplete()
-        .assertValue(-1);
+        .assertValue("-1");
+  }
+
+  @Test
+  void changeOrder_spot_returns_message_when_label_is_missing() throws Exception {
+    String errorJson =
+        """
+        {
+          "request_id": "req-4",
+          "header": {
+            "status": "400",
+            "channel": "spot.order_amend"
+          },
+          "data": {
+            "errs": {
+              "message": "Order not found"
+            }
+          }
+        }
+        """;
+
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.SPOT_ORDER_AMEND_CHANNEL), anyString(), any(LimitOrder.class)))
+        .thenReturn(Observable.just(objectMapper.readTree(errorJson)));
+
+    LimitOrder order =
+        new LimitOrder(
+            OrderType.BID,
+            new BigDecimal("0.001"),
+            CurrencyPair.BTC_USDT,
+            "1852454420",
+            new Date(),
+            new BigDecimal("65000"));
+
+    gateioStreamingTradeService
+        .changeOrder(order)
+        .test()
+        .awaitDone(500, TimeUnit.MILLISECONDS)
+        .assertComplete()
+        .assertValue("Order not found");
+  }
+
+  @Test
+  void cancelOrder_spot_returns_zero_on_success() throws Exception {
+    String cancelJson =
+        """
+        {
+          "request_id": "req-6",
+          "header": {
+            "status": "200",
+            "channel": "spot.order_cancel"
+          },
+          "data": {
+            "result": {
+              "id": "1852454420",
+              "currency_pair": "BTC_USDT",
+              "status": "cancelled"
+            }
+          }
+        }
+        """;
+
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.SPOT_ORDER_CANCEL_CHANNEL), anyString(), any(), anyString()))
+        .thenReturn(Observable.just(objectMapper.readTree(cancelJson)));
+
+    DefaultCancelOrderByInstrumentAndIdParams params =
+        new DefaultCancelOrderByInstrumentAndIdParams(CurrencyPair.BTC_USDT, "1852454420");
+
+    gateioStreamingTradeService
+        .cancelOrder(params)
+        .test()
+        .awaitDone(500, TimeUnit.MILLISECONDS)
+        .assertComplete()
+        .assertValue("0");
+  }
+
+  @Test
+  void cancelOrder_spot_returns_error_code_or_message() throws Exception {
+    String errorJson =
+        """
+        {
+          "request_id": "req-6",
+          "header": {
+            "status": "400",
+            "channel": "spot.order_cancel"
+          },
+          "data": {
+            "errs": {
+              "label": "ORDER_NOT_FOUND",
+              "message": "Order not found"
+            }
+          }
+        }
+        """;
+
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.SPOT_ORDER_CANCEL_CHANNEL), anyString(), any(), anyString()))
+        .thenReturn(Observable.just(objectMapper.readTree(errorJson)));
+
+    DefaultCancelOrderByInstrumentAndIdParams params =
+        new DefaultCancelOrderByInstrumentAndIdParams(CurrencyPair.BTC_USDT, "1852454420");
+
+    gateioStreamingTradeService
+        .cancelOrder(params)
+        .test()
+        .awaitDone(500, TimeUnit.MILLISECONDS)
+        .assertComplete()
+        .assertValue("ORDER_NOT_FOUND");
+  }
+
+  @Test
+  void cancelOrder_spot_returns_minus_one_when_response_has_no_errs() throws Exception {
+    String errorJson =
+        """
+        {
+          "request_id": "req-6",
+          "header": {
+            "status": "400",
+            "channel": "spot.order_cancel"
+          },
+          "data": {}
+        }
+        """;
+
+    when(gateioUserTradeStreamingService.subscribeChannel(
+            eq(Config.SPOT_ORDER_CANCEL_CHANNEL), anyString(), any(), anyString()))
+        .thenReturn(Observable.just(objectMapper.readTree(errorJson)));
+
+    DefaultCancelOrderByInstrumentAndIdParams params =
+        new DefaultCancelOrderByInstrumentAndIdParams(CurrencyPair.BTC_USDT, "1852454420");
+
+    gateioStreamingTradeService
+        .cancelOrder(params)
+        .test()
+        .awaitDone(500, TimeUnit.MILLISECONDS)
+        .assertComplete()
+        .assertValue("-1");
   }
 
   private GateioWsNotification readNotification(String resourceName) throws IOException {

@@ -86,9 +86,10 @@ public class BinanceUserDataSpotStreamingService extends JsonNettyStreamingServi
                   if (response.getStatus() == 200) {
                     return Observable.just(true);
                   } else {
-                    return Observable.error(
-                        new BinanceException(
-                            response.getError().getCode(), response.getError().getMsg()));
+                    BinanceWebsocketOrderResponse.BinanceError error = response.getError();
+                    Integer code = error != null ? error.getCode() : null;
+                    String msg = error != null ? error.getMsg() : null;
+                    return Observable.error(new BinanceException(code != null ? code : -1, msg));
                   }
                 });
     loginDisposable =
