@@ -51,6 +51,10 @@ class InstrumentMetaDataTest {
     assertThat(metaData.getListingDate()).isNull();
     assertThat(metaData.getDelistingDate()).isNull();
     assertThat(metaData.getExpirationDate()).isNull();
+    assertThat(metaData.getAssetClass()).isNull();
+    assertThat(metaData.getUnderlyingSymbol()).isNull();
+    assertThat(metaData.getMarketRegion()).isNull();
+    assertThat(metaData.getTokenMultiplier()).isNull();
   }
 
   @Test
@@ -82,10 +86,19 @@ class InstrumentMetaDataTest {
             .listingDate(Instant.parse("2024-01-01T00:00:00Z"))
             .delistingDate(Instant.parse("2024-06-01T00:00:00Z"))
             .expirationDate(Instant.parse("2024-06-30T00:00:00Z"))
+            .assetClass(InstrumentAssetClass.EQUITY)
+            .underlyingSymbol("AAPL")
+            .marketRegion(MarketRegion.US)
+            .tokenMultiplier(new BigDecimal("1.0038"))
             .build();
 
     ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
     String json = objectMapper.writeValueAsString(metaData);
+
+    assertThat(json).contains("\"assetClass\":\"EQUITY\"");
+    assertThat(json).contains("\"underlyingSymbol\":\"AAPL\"");
+    assertThat(json).contains("\"marketRegion\":\"US\"");
+    assertThat(json).contains("\"tokenMultiplier\":1.0038");
 
     InstrumentMetaData parsed = objectMapper.readValue(json, InstrumentMetaData.class);
 
@@ -95,6 +108,10 @@ class InstrumentMetaDataTest {
     assertThat(parsed.getListingDate()).isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
     assertThat(parsed.getDelistingDate()).isEqualTo(Instant.parse("2024-06-01T00:00:00Z"));
     assertThat(parsed.getExpirationDate()).isEqualTo(Instant.parse("2024-06-30T00:00:00Z"));
+    assertThat(parsed.getAssetClass()).isEqualTo(InstrumentAssetClass.EQUITY);
+    assertThat(parsed.getUnderlyingSymbol()).isEqualTo("AAPL");
+    assertThat(parsed.getMarketRegion()).isEqualTo(MarketRegion.US);
+    assertThat(parsed.getTokenMultiplier()).isEqualByComparingTo("1.0038");
   }
 
   /**
@@ -117,6 +134,79 @@ class InstrumentMetaDataTest {
     assertThat(metaData.getPriceScale()).isEqualTo(2);
     assertThat(metaData.getStatus()).isEqualTo(InstrumentStatus.TRADING);
     assertThat(metaData.getListingDate()).isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
+  }
+
+  @Test
+  void shouldBuildWithAssetClassificationFields() {
+    InstrumentMetaData metaData =
+        InstrumentMetaData.builder()
+            .assetClass(InstrumentAssetClass.EQUITY)
+            .underlyingSymbol("AAPL")
+            .marketRegion(MarketRegion.US)
+            .tokenMultiplier(new BigDecimal("1.0038023030588032"))
+            .build();
+
+    assertThat(metaData.getAssetClass()).isEqualTo(InstrumentAssetClass.EQUITY);
+    assertThat(metaData.getUnderlyingSymbol()).isEqualTo("AAPL");
+    assertThat(metaData.getMarketRegion()).isEqualTo(MarketRegion.US);
+    assertThat(metaData.getTokenMultiplier()).isEqualByComparingTo("1.0038023030588032");
+  }
+
+  @Test
+  void shouldLeaveAssetClassificationFieldsNullByDefault() {
+    InstrumentMetaData metaData = InstrumentMetaData.builder().build();
+
+    assertThat(metaData.getAssetClass()).isNull();
+    assertThat(metaData.getUnderlyingSymbol()).isNull();
+    assertThat(metaData.getMarketRegion()).isNull();
+    assertThat(metaData.getTokenMultiplier()).isNull();
+  }
+
+  @Test
+  void shouldDeserializeAssetFieldsAndUnknownEnums() throws Exception {
+    String json =
+        "{\"asset_class\": \"UNKNOWN\", \"underlying_symbol\": \"TSLA\","
+            + " \"market_region\": \"UNKNOWN\", \"token_multiplier\": 1.0}";
+
+    InstrumentMetaData metaData =
+        new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .readValue(json, InstrumentMetaData.class);
+
+    assertThat(metaData.getAssetClass()).isEqualTo(InstrumentAssetClass.UNKNOWN);
+    assertThat(metaData.getUnderlyingSymbol()).isEqualTo("TSLA");
+    assertThat(metaData.getMarketRegion()).isEqualTo(MarketRegion.UNKNOWN);
+    assertThat(metaData.getTokenMultiplier()).isEqualByComparingTo("1");
+  }
+
+  @Test
+  void shouldDeserializeExplicitNullAssetFields() throws Exception {
+    String json =
+        "{\"asset_class\": null, \"underlying_symbol\": null,"
+            + " \"market_region\": null, \"token_multiplier\": null}";
+
+    InstrumentMetaData metaData =
+        new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .readValue(json, InstrumentMetaData.class);
+
+    assertThat(metaData.getAssetClass()).isNull();
+    assertThat(metaData.getUnderlyingSymbol()).isNull();
+    assertThat(metaData.getMarketRegion()).isNull();
+    assertThat(metaData.getTokenMultiplier()).isNull();
+  }
+
+  @Test
+  void shouldKeepLegacyConstructorCompatible() {
+    InstrumentMetaData metaData =
+        new InstrumentMetaData(
+            null, null, null, null, null, null, null, null, null, null, null, false, null, null,
+            null, null, null);
+
+    assertThat(metaData.getAssetClass()).isNull();
+    assertThat(metaData.getUnderlyingSymbol()).isNull();
+    assertThat(metaData.getMarketRegion()).isNull();
+    assertThat(metaData.getTokenMultiplier()).isNull();
   }
 
   /** Minimal {@link BaseExchange} subclass exposing the protected metadata-loading path. */
