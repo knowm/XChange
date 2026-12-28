@@ -175,7 +175,7 @@
         <version.rxjava>3.1.12</version.rxjava>
         <version.slf4j>2.0.20</version.slf4j>
         <version.sortpom-maven-plugin>4.0.0</version.sortpom-maven-plugin>
-        <version.wiremock>3.4.2</version.wiremock>
+        <version.wiremock>3.13.3</version.wiremock>
     </properties>
 
     <dependencyManagement>
