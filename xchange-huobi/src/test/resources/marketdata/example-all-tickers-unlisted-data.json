@@ -1,0 +1,48 @@
+{
+  "status": "ok",
+  "ts": 1798305764444,
+  "data": [
+    {
+      "symbol": "ethbtc",
+      "open": 0.031991,
+      "high": 0.031991,
+      "low": 0.031991,
+      "close": 0.031991,
+      "amount": 0.5853376024015033,
+      "vol": 0.0186928073,
+      "count": 23,
+      "bid": 0.031805,
+      "bidSize": 0.614,
+      "ask": 0.032023,
+      "askSize": 0.6186
+    },
+    {
+      "symbol": "trx3susdt",
+      "open": 0.0,
+      "high": 0.0,
+      "low": 0.0,
+      "close": 0.0,
+      "amount": 0.0,
+      "vol": 0.0,
+      "count": 0,
+      "bid": 0.0,
+      "bidSize": 0.0,
+      "ask": 0.0,
+      "askSize": 0.0
+    },
+    {
+      "symbol": "q1w2x8z9",
+      "open": 0.0,
+      "high": 0.0,
+      "low": 0.0,
+      "close": 0.0,
+      "amount": 0.0,
+      "vol": 0.0,
+      "count": 0,
+      "bid": 0.0,
+      "bidSize": 0.0,
+      "ask": 0.0,
+      "askSize": 0.0
+    }
+  ]
+}

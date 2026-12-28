@@ -69,10 +69,8 @@ public class HuobiAdapters {
   public static List<Ticker> adaptAllTickers(HuobiAllTicker[] allTickers) {
 
     return Arrays.stream(allTickers)
-        .filter(
-            huobiTicker ->
-                !"hb10".equals(huobiTicker.getSymbol()) // Fix on data error retrieved from api
-            )
+        // The answer also has symbols that are not in the list of symbols, e.g. hb10 or q1w2x8z9
+        .filter(huobiTicker -> adaptCurrencyPair(huobiTicker.getSymbol()) != null)
         .map(
             huobiTicker ->
                 new Ticker.Builder()
