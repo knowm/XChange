@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.knowm.xchange.bybit.BybitAdapters;
 import org.knowm.xchange.bybit.dto.marketdata.candles.BybitCandleStick;
 import org.knowm.xchange.bybit.dto.marketdata.tickers.linear.BybitLinearInverseTicker;
+import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.marketdata.*;
 import org.knowm.xchange.exceptions.ExchangeException;
@@ -49,6 +50,21 @@ public class BybitStreamingMarketDataService implements StreamingMarketDataServi
   public BybitStreamingMarketDataService(BybitStreamingService streamingService) {
     this.streamingService = streamingService;
     this.orderBookUpdatesSubscriptions = new ConcurrentHashMap<>();
+  }
+
+  @Override
+  public Observable<OrderBook> getOrderBook(CurrencyPair currencyPair, Object... args) {
+    return getOrderBook((Instrument) currencyPair, args);
+  }
+
+  @Override
+  public Observable<Trade> getTrades(CurrencyPair currencyPair, Object... args) {
+    return getTrades((Instrument) currencyPair, args);
+  }
+
+  @Override
+  public Observable<Ticker> getTicker(CurrencyPair currencyPair, Object... args) {
+    return getTicker((Instrument) currencyPair, args);
   }
 
   /**
