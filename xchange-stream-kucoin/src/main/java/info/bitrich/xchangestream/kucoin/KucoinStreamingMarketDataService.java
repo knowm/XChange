@@ -34,14 +34,24 @@ public class KucoinStreamingMarketDataService implements StreamingMarketDataServ
   private final KucoinStreamingService service;
   private final KucoinMarketDataService marketDataService;
   private final Runnable onApiCall;
+  private final boolean authenticated;
 
   public KucoinStreamingMarketDataService(
       KucoinStreamingService service,
       KucoinMarketDataService marketDataService,
       Runnable onApiCall) {
+    this(service, marketDataService, onApiCall, true);
+  }
+
+  public KucoinStreamingMarketDataService(
+      KucoinStreamingService service,
+      KucoinMarketDataService marketDataService,
+      Runnable onApiCall,
+      boolean authenticated) {
     this.service = service;
     this.marketDataService = marketDataService;
     this.onApiCall = onApiCall;
+    this.authenticated = authenticated;
   }
 
   @Override
@@ -160,7 +170,12 @@ public class KucoinStreamingMarketDataService implements StreamingMarketDataServ
       try {
         logger.info("Fetching initial orderbook snapshot for {} ", currencyPair);
         onApiCall.run();
-        OrderBookResponse book = marketDataService.getKucoinOrderBookFull(currencyPair);
+        // The full order book endpoint requires API credentials; fall back to the public
+        // partial (100 level) order book when running without credentials.
+        OrderBookResponse book =
+            authenticated
+                ? marketDataService.getKucoinOrderBookFull(currencyPair)
+                : marketDataService.getKucoinOrderBookPartial(currencyPair);
         lastUpdateId.set(Long.parseLong(book.getSequence()));
         snapshotLastUpdateId.set(lastUpdateId.get());
         orderBook = KucoinAdapters.adaptOrderBook(currencyPair, book);
