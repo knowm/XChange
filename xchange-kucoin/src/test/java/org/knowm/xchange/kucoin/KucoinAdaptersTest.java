@@ -8,10 +8,12 @@ import java.util.Collections;
 import java.util.Date;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.currency.CurrencyPair;
+import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.marketdata.Trade;
 import org.knowm.xchange.dto.trade.MarketOrder;
 import org.knowm.xchange.kucoin.dto.request.OrderCreateApiRequest;
+import org.knowm.xchange.kucoin.dto.response.OrderResponse;
 import org.knowm.xchange.kucoin.dto.response.TradeHistoryResponse;
 
 class KucoinAdaptersTest {
@@ -76,5 +78,30 @@ class KucoinAdaptersTest {
             .get(0);
 
     assertThat(actual.getTimestamp()).isEqualTo(new Date(1797974925172L));
+  }
+
+  @Test
+  void average_price_keeps_more_decimals_than_the_filled_funds() throws Exception {
+    assertThat(averagePrice("SHIB-USDT", "1000000", "3.107")).isEqualByComparingTo("0.000003107");
+    assertThat(averagePrice("ETH-BTC", "0.5", "0.017")).isEqualByComparingTo("0.034");
+    assertThat(averagePrice("BTC-USDT", "0.3", "26000")).isEqualByComparingTo("86666.66666666667");
+  }
+
+  private static BigDecimal averagePrice(String symbol, String dealSize, String dealFunds)
+      throws Exception {
+    String json =
+        "{\"id\":\"1\",\"symbol\":\""
+            + symbol
+            + "\",\"type\":\"market\",\"side\":\"buy\",\"price\":\"0\",\"size\":\""
+            + dealSize
+            + "\",\"dealSize\":\""
+            + dealSize
+            + "\",\"dealFunds\":\""
+            + dealFunds
+            + "\",\"fee\":\"0\",\"isActive\":false,\"cancelExist\":false}";
+
+    Order order =
+        KucoinAdapters.adaptOrder(new ObjectMapper().readValue(json, OrderResponse.class));
+    return order.getAveragePrice();
   }
 }

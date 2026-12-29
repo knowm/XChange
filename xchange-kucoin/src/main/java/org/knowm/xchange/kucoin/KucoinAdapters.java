@@ -13,7 +13,6 @@ import static org.knowm.xchange.kucoin.dto.KucoinOrderFlags.POST_ONLY;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Date;
@@ -244,7 +243,7 @@ public class KucoinAdapters {
             .averagePrice(
                 order.getDealSize().compareTo(BigDecimal.ZERO) == 0
                     ? ObjectUtils.defaultIfNull(order.getPrice(), order.getStopPrice())
-                    : order.getDealFunds().divide(order.getDealSize(), RoundingMode.HALF_UP))
+                    : order.getDealFunds().divide(order.getDealSize(), MathContext.DECIMAL64))
             .cumulativeAmount(order.getDealSize())
             .fee(order.getFee())
             .id(order.getId())
