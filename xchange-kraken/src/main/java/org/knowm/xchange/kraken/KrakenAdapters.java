@@ -1,7 +1,7 @@
 package org.knowm.xchange.kraken;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -113,15 +113,15 @@ public class KrakenAdapters {
                             krakenOpenPosition.getType() == KrakenType.BUY
                                 ? OpenPosition.Type.LONG
                                 : OpenPosition.Type.SHORT)
-                        .size(krakenOpenPosition.getCost())
+                        .size(
+                            krakenOpenPosition
+                                .getVolume()
+                                .subtract(krakenOpenPosition.getVolumeClosed()))
+                        // the cost is the one of the whole opening volume
                         .price(
                             krakenOpenPosition
                                 .getCost()
-                                .divide(
-                                    krakenOpenPosition
-                                        .getVolume()
-                                        .subtract(krakenOpenPosition.getVolumeClosed()),
-                                    RoundingMode.HALF_EVEN))
+                                .divide(krakenOpenPosition.getVolume(), MathContext.DECIMAL64))
                         .build()));
 
     return new OpenPositions(openPositionsList);

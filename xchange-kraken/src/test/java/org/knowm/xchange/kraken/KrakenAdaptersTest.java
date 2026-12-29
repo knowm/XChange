@@ -2,6 +2,7 @@ package org.knowm.xchange.kraken;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,6 +20,7 @@ import org.knowm.xchange.dto.Order;
 import org.knowm.xchange.dto.Order.OrderType;
 import org.knowm.xchange.dto.account.Fee;
 import org.knowm.xchange.dto.account.FundingRecord;
+import org.knowm.xchange.dto.account.OpenPosition;
 import org.knowm.xchange.dto.marketdata.OrderBook;
 import org.knowm.xchange.dto.marketdata.Ticker;
 import org.knowm.xchange.dto.marketdata.Trades;
@@ -44,6 +46,7 @@ import org.knowm.xchange.kraken.dto.marketdata.results.KrakenTickerResult;
 import org.knowm.xchange.kraken.dto.trade.KrakenTrade;
 import org.knowm.xchange.kraken.dto.trade.KrakenUserTrade;
 import org.knowm.xchange.kraken.dto.trade.results.KrakenOpenOrdersResult;
+import org.knowm.xchange.kraken.dto.trade.results.KrakenOpenPositionsResult;
 import org.knowm.xchange.kraken.dto.trade.results.KrakenQueryOrderResult;
 import org.knowm.xchange.kraken.dto.trade.results.KrakenTradeHistoryResult;
 import org.knowm.xchange.kraken.dto.trade.results.KrakenTradeHistoryResult.KrakenTradeHistory;
@@ -457,5 +460,28 @@ class KrakenAdaptersTest {
     assertThat(LedgerType.fromString("receive")).isEqualTo(LedgerType.RECEIVE);
     assertThat(LedgerType.fromString("spend")).isEqualTo(LedgerType.SPEND);
     assertThat(LedgerType.fromString("reward")).isEqualTo(LedgerType.REWARD);
+  }
+
+  @Test
+  void adaptPartiallyClosedOpenPosition() throws IOException {
+    InputStream is =
+        KrakenAdaptersTest.class.getResourceAsStream(
+            "/org/knowm/xchange/kraken/dto/trading/example-openpositions-data.json");
+
+    // Use Jackson to parse it
+    ObjectMapper mapper =
+        new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    KrakenOpenPositionsResult krakenResult = mapper.readValue(is, KrakenOpenPositionsResult.class);
+
+    List<OpenPosition> positions =
+        KrakenAdapters.adaptOpenPositions(krakenResult.getResult()).getOpenPositions();
+
+    assertThat(positions).hasSize(1);
+    OpenPosition position = positions.get(0);
+    assertThat(position.getInstrument()).isEqualTo(CurrencyPair.BTC_USD);
+    assertThat(position.getType()).isEqualTo(OpenPosition.Type.LONG);
+    // 8.82412861 were opened for 104610.52842 USD, 0.202 of them are closed again
+    assertThat(position.getSize()).isEqualByComparingTo("8.62212861");
+    assertThat(position.getPrice()).isEqualByComparingTo("11855.05482110148");
   }
 }
