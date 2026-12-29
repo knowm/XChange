@@ -6,8 +6,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Fixture tests for the L2 HMAC construction. Expected values were computed with Polymarket's
- * reference algorithm (HMAC-SHA256 over {@code timestamp + method + path(+query) + body}, URL-safe
- * base64 secret in, URL-safe base64 signature out).
+ * reference algorithm (HMAC-SHA256 over {@code timestamp + method + path + body} — the query string
+ * is NOT part of the signed message — URL-safe base64 secret in, URL-safe base64 signature out).
  */
 class PolymarketDigestTest {
 
@@ -22,15 +22,12 @@ class PolymarketDigestTest {
   }
 
   @Test
-  void getWithQueryAndNoBody_matchesReferenceFixture() {
+  void getWithNoBody_signsPathWithoutQuery_matchesReferenceFixture() {
     PolymarketDigest digest = PolymarketDigest.createInstance(TEST_SECRET);
-    assertThat(
-            digest.digest(
-                "1700000000",
-                "GET",
-                "/balance-allowance?asset_type=COLLATERAL&signature_type=0",
-                null))
-        .isEqualTo("HLg5FjUHqKn_GMctjFvl669AJ-r_45JsD7e_zpm2-rM=");
+    // The signed message is the PATH ONLY — query parameters live on the URL,
+    // never in the signature (py-clob-client RequestArgs/headers semantics).
+    assertThat(digest.digest("1700000000", "GET", "/balance-allowance", null))
+        .isEqualTo("BbGyzydvdWIGOSpUQI5jugTLPRiYooXrnU9iKOQlgeU=");
   }
 
   @Test

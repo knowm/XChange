@@ -30,14 +30,19 @@ public final class PolymarketDigest extends BaseParamsDigest {
     return digest(
         timestamp,
         restInvocation.getHttpMethod(),
-        pathWithQuery(restInvocation),
+        signedPath(restInvocation),
         restInvocation.getRequestBody());
   }
 
-  /** Computes the signature over explicit values; the rescu-independent core of the digest. */
-  public String digest(String timestamp, String method, String pathWithQuery, String body) {
+  /**
+   * Computes the signature over explicit values; the rescu-independent core of the digest. Note
+   * that {@code path} must be the request path WITHOUT the query string: Polymarket's reference
+   * clients sign {@code timestamp + method + path + body} and append query parameters to the URL
+   * only after the signature is computed.
+   */
+  public String digest(String timestamp, String method, String path, String body) {
     StringBuilder message = new StringBuilder();
-    message.append(timestamp).append(method).append(pathWithQuery);
+    message.append(timestamp).append(method).append(path);
     if (body != null && !body.isEmpty()) {
       message.append(body);
     }
@@ -46,18 +51,9 @@ public final class PolymarketDigest extends BaseParamsDigest {
     return Base64.getUrlEncoder().encodeToString(mac.doFinal());
   }
 
-  private static String pathWithQuery(RestInvocation restInvocation) {
+  private static String signedPath(RestInvocation restInvocation) {
     String path = restInvocation.getPath();
-    StringBuilder sb = new StringBuilder();
-    if (!path.startsWith("/")) {
-      sb.append('/');
-    }
-    sb.append(path);
-    String query = restInvocation.getQueryString();
-    if (query != null && !query.isEmpty()) {
-      sb.append('?').append(query);
-    }
-    return sb.toString();
+    return path.startsWith("/") ? path : "/" + path;
   }
 
   /**

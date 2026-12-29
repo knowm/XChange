@@ -61,16 +61,13 @@ class PolymarketAccountServiceTest {
     Balance balance = accountInfo.getWallet().getBalance(Currency.USDC);
     assertThat(balance.getTotal()).isEqualByComparingTo("123.456789");
 
-    // The GET signature covers the path including the query string.
+    // The GET signature covers the PATH ONLY — the query string is appended to
+    // the URL after signing, exactly as Polymarket's reference clients do.
     LoggedRequest request =
         server.findAll(getRequestedFor(urlPathEqualTo("/balance-allowance"))).get(0);
     String expectedSignature =
         PolymarketDigest.createInstance(API_SECRET)
-            .digest(
-                request.getHeader("POLY_TIMESTAMP"),
-                "GET",
-                "/balance-allowance?asset_type=COLLATERAL&signature_type=0",
-                null);
+            .digest(request.getHeader("POLY_TIMESTAMP"), "GET", "/balance-allowance", null);
     assertThat(request.getHeader("POLY_SIGNATURE")).isEqualTo(expectedSignature);
   }
 
