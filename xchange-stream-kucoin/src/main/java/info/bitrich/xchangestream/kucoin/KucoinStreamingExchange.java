@@ -60,7 +60,10 @@ public class KucoinStreamingExchange extends KucoinExchange implements Streaming
                 services.add(publicStreamingService);
                 streamingMarketDataService =
                     new KucoinStreamingMarketDataService(
-                        publicStreamingService, getMarketDataService(), onApiCall);
+                        publicStreamingService,
+                        getMarketDataService(),
+                        onApiCall,
+                        exchangeSpecification.getApiKey() != null);
               });
     }
 
