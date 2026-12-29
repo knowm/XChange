@@ -83,6 +83,7 @@
         <module>xchange-openexchangerates</module>
         <module>xchange-paribu</module>
         <module>xchange-paymium</module>
+        <module>xchange-polymarket</module>
         <module>xchange-simulated</module>
 
         <module>xchange-stream-binance</module>
@@ -109,6 +110,7 @@
         <module>xchange-stream-krakenfutures</module>
         <module>xchange-stream-kucoin</module>
         <module>xchange-stream-okex</module>
+        <module>xchange-stream-polymarket</module>
         <module>xchange-stream-service-core</module>
         <module>xchange-stream-service-netty</module>
         <module>xchange-truefx</module>
