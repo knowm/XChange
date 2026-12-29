@@ -71,7 +71,7 @@ class KrakenTradeServiceTest extends KrakenExchangeWiremock {
         OpenPosition.builder()
             .instrument(CurrencyPair.BTC_USDT)
             .type(Type.LONG)
-            .size(new BigDecimal("5.51"))
+            .size(new BigDecimal("0.00005"))
             .price(new BigDecimal("110200"))
             .build();
 
