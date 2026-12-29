@@ -19,6 +19,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -127,6 +128,21 @@ public class KucoinAdapters {
         .tradingFeeCurrency(symbolResponse.getFeeCurrency())
         .marketOrderEnabled(symbolResponse.isEnableTrading())
         .build();
+  }
+
+  /**
+   * KuCoin keeps retired codes in its list next to the current one, NANO next to XNO for example.
+   * {@link Currency} treats them as one currency, so the entry whose wallet works is kept.
+   */
+  public static Map<Currency, CurrencyMetaData> toCurrencyMetaData(
+      List<KucoinCurrencyResponseV3> currencies) {
+    return currencies.stream()
+        .collect(
+            Collectors.toMap(
+                KucoinCurrencyResponseV3::getCurrency,
+                KucoinAdapters::toCurrencyMetaData,
+                (first, second) ->
+                    first.getWalletHealth() == WalletHealth.OFFLINE ? second : first));
   }
 
   public static CurrencyMetaData toCurrencyMetaData(KucoinCurrencyResponseV3 currencyResponseV3) {
