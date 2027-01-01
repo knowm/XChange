@@ -3,6 +3,8 @@ package org.knowm.xchange.dto.account;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.utils.ObjectMapperHelper;
@@ -29,5 +31,16 @@ class BalanceTest {
 
     Balance jsonCopy = ObjectMapperHelper.readValueStrict(json, Balance.class);
     assertThat(jsonCopy).isEqualToComparingFieldByField(balance);
+  }
+
+  @Test
+  void equalsHashCodeAndCompareToIgnoreBigDecimalScale() {
+    Balance a = new Balance(Currency.BTC, new BigDecimal("1.0"), new BigDecimal("1.0"));
+    Balance b = new Balance(Currency.BTC, new BigDecimal("1.00"), new BigDecimal("1.00"));
+
+    assertThat(a).isEqualTo(b);
+    assertThat(a.hashCode()).isEqualTo(b.hashCode());
+    assertThat(a.compareTo(b)).isZero();
+    assertThat(new HashSet<>(Set.of(a, b))).hasSize(1);
   }
 }
