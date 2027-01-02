@@ -176,6 +176,13 @@ class StopOrderTest {
     assertThat(ask3.compareTo(ask4)).isEqualTo(-1);
     assertThat(ask4.compareTo(ask3)).isEqualTo(1);
     assertThat(bid1.compareTo(stopOrder(Order.OrderType.BID, "1.0"))).isEqualTo(0);
+
+    // Two distinct non-BID types must stay antisymmetric (the Comparable contract)
+    StopOrder ask = stopOrder(Order.OrderType.ASK, "1");
+    StopOrder exitAsk = stopOrder(Order.OrderType.EXIT_ASK, "1");
+    assertThat(Integer.signum(ask.compareTo(exitAsk)))
+        .isEqualTo(-Integer.signum(exitAsk.compareTo(ask)));
+    assertThat(ask.compareTo(exitAsk)).isNotEqualTo(0);
   }
 
   @Test

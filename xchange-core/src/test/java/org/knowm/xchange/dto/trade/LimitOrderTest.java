@@ -197,6 +197,15 @@ class LimitOrderTest {
     // Sorted: bid@2, ask@1
     assertThat(bid2.compareTo(ask1)).isEqualTo(-1);
     assertThat(ask1.compareTo(bid2)).isEqualTo(1);
+
+    // Two distinct non-BID types must stay antisymmetric (the Comparable contract)
+    LimitOrder exitAsk1 =
+        new LimitOrder.Builder(OrderType.EXIT_ASK, CurrencyPair.BTC_USD)
+            .limitPrice(new BigDecimal("1"))
+            .build();
+    assertThat(Integer.signum(ask1.compareTo(exitAsk1)))
+        .isEqualTo(-Integer.signum(exitAsk1.compareTo(ask1)));
+    assertThat(ask1.compareTo(exitAsk1)).isNotEqualTo(0);
   }
 
   @Test

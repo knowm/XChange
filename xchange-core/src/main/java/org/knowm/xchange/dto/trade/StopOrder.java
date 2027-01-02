@@ -315,7 +315,10 @@ public class StopOrder extends Order implements Comparable<StopOrder> {
   public int compareTo(StopOrder stopOrder) {
 
     if (this.getType() != stopOrder.getType()) {
-      return this.getType() == OrderType.BID ? -1 : 1;
+      // Order by the order type itself. Comparing only against BID made two distinct non-BID types
+      // (e.g. ASK vs EXIT_ASK) both return 1, violating the Comparable antisymmetry contract. The
+      // natural enum order keeps the bid side below the ask side.
+      return this.getType().compareTo(stopOrder.getType());
     }
     int byStopPrice = this.getStopPrice().compareTo(stopOrder.getStopPrice());
     if (byStopPrice != 0) {
