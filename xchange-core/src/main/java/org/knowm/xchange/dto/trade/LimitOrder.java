@@ -192,8 +192,10 @@ public class LimitOrder extends Order implements Comparable<LimitOrder> {
           this.getLimitPrice().compareTo(limitOrder.getLimitPrice())
               * (getType() == OrderType.BID ? -1 : 1);
     } else {
-      // Keep bid side be less than ask side
-      ret = this.getType() == OrderType.BID ? -1 : 1;
+      // Different order types: order by the order type itself. Comparing only against BID made two
+      // distinct non-BID types (e.g. ASK vs EXIT_ASK) both return 1, violating the Comparable
+      // antisymmetry contract. The natural enum order keeps the bid side below the ask side.
+      ret = this.getType().compareTo(limitOrder.getType());
     }
 
     return ret;
