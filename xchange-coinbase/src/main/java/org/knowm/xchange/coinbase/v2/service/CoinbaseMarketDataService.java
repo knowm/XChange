@@ -17,10 +17,19 @@ public class CoinbaseMarketDataService extends CoinbaseMarketDataServiceRaw
     super(exchange);
   }
 
+  /**
+   * Returns Coinbase retail bid and ask quotes retrieved in separate requests. The v2 spot rate is
+   * indicative, so the ticker leaves the last trade price unset. The quotes supply no timestamp or
+   * volume.
+   */
   @Override
   public Ticker getTicker(CurrencyPair pair, final Object... args) throws IOException {
 
-    throw new NotAvailableFromExchangeException();
+    return new Ticker.Builder()
+        .instrument(pair)
+        .bid(getCoinbaseSellPrice(pair.getBase(), pair.getCounter()).getAmount())
+        .ask(getCoinbaseBuyPrice(pair.getBase(), pair.getCounter()).getAmount())
+        .build();
   }
 
   @Override
