@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.util.HashSet;
-import java.util.Set;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.knowm.xchange.currency.Currency;
 import org.knowm.xchange.utils.ObjectMapperHelper;
@@ -41,6 +41,6 @@ class BalanceTest {
     assertThat(a).isEqualTo(b);
     assertThat(a.hashCode()).isEqualTo(b.hashCode());
     assertThat(a.compareTo(b)).isZero();
-    assertThat(new HashSet<>(Set.of(a, b))).hasSize(1);
+    assertThat(new HashSet<>(List.of(a, b))).hasSize(1);
   }
 }
