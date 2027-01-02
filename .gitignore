@@ -56,5 +56,9 @@ GSYMS
 # Junie
 .junie
 
+# ProxyAI
+.proxyai/
+PROXYAI.md
+
 # AgentBridge
 .agentbridge/
