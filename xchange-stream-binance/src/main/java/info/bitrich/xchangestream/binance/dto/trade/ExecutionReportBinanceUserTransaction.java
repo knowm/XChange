@@ -115,6 +115,7 @@ public class ExecutionReportBinanceUserTransaction extends ProductBinanceWebSock
         .timestamp(getEventTime())
         .id(Long.toString(tradeId))
         .orderId(Long.toString(orderId))
+        .orderUserReference(clientOrderId)
         .feeAmount(commissionAmount)
         .feeCurrency(
             commissionAsset != null && !commissionAsset.isEmpty()
