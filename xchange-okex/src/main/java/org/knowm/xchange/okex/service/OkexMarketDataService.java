@@ -56,9 +56,9 @@ public class OkexMarketDataService extends OkexMarketDataServiceRaw implements M
   }
 
   @Override
-  public CandleStickData getCandleStickData(
-      CurrencyPair currencyPair, CandleStickDataParams params) {
-    return getCandleStickData(currencyPair, params);
+  public CandleStickData getCandleStickData(CurrencyPair currencyPair, CandleStickDataParams params)
+      throws IOException {
+    return getCandleStickData((Instrument) currencyPair, params);
   }
 
   @Override
@@ -86,7 +86,8 @@ public class OkexMarketDataService extends OkexMarketDataServiceRaw implements M
         getHistoryCandle(
             OkexAdapters.adaptInstrument(instrument),
             String.valueOf(defaultCandleStickParam.getEndDate().getTime()),
-            String.valueOf(defaultCandleStickParam.getStartDate().getTime()),
+            // the exchange returns the candles opened after this time, without the one opened at it
+            String.valueOf(defaultCandleStickParam.getStartDate().getTime() - 1),
             periodType.getFieldValue(),
             limit);
     return OkexAdapters.adaptCandleStickData(historyCandle.getData(), instrument);
