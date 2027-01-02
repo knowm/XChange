@@ -181,9 +181,16 @@ public class BinanceMarketDataServiceRaw extends BinanceBaseService {
   }
 
   public BinancePrice tickerPrice(CurrencyPair pair) throws IOException {
-    return tickerAllPrices().stream()
-        .filter(p -> p.getCurrencyPair().equals(pair))
-        .collect(StreamUtils.singletonCollector());
+    BinancePrice price =
+        decorateApiCall(() -> binance.tickerPrice(BinanceAdapters.toSymbol(pair)))
+            .withRetry(retry("tickerPrice"))
+            .withRateLimiter(rateLimiter(REQUEST_WEIGHT_RATE_LIMITER))
+            .call();
+    if (price.getCurrencyPair() == null) {
+      // symbol not in the mapping from exchangeInfo, e.g. listed after the exchange was created
+      price.setCurrencyPair(pair);
+    }
+    return price;
   }
 
   public List<BinancePrice> tickerAllPrices() throws IOException {
