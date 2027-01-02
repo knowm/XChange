@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 824" width="760" height="824" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect width="760" height="824" fill="#ffffff"/>
+
+  <text x="380" y="36" text-anchor="middle" font-size="20" font-weight="600" fill="#111">From your Java code to the exchange</text>
+  <text x="380" y="58" text-anchor="middle" font-size="13" fill="#555">What each layer does when you call XChange</text>
+
+  <!-- 1 Your code -->
+  <rect x="100" y="80" width="560" height="70" rx="8" fill="#f4f4f5" stroke="#9a9aa0" stroke-width="1.2"/>
+  <text x="120" y="107" font-size="15" font-weight="600" fill="#111">Your code (a trading bot, a portfolio tracker)</text>
+  <text x="120" y="130" font-size="12.5" fill="#333" font-family="Menlo, Consolas, monospace">exchange.getMarketDataService().getTicker(CurrencyPair.BTC_USD)</text>
+
+  <line x1="380" y1="150" x2="380" y2="176" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- 2 XChange core -->
+  <rect x="70" y="180" width="620" height="210" rx="8" fill="#e8f1fb" stroke="#3b78c2" stroke-width="1.5"/>
+  <text x="90" y="207" font-size="15" font-weight="600" fill="#123a6b">XChange core</text>
+  <text x="90" y="228" font-size="12.5" fill="#1f2d3d">One set of interfaces and data types for every exchange.</text>
+  <text x="90" y="246" font-size="12.5" fill="#1f2d3d">Common types: CurrencyPair, Ticker, OrderBook, LimitOrder, AccountInfo.</text>
+
+  <!-- MarketDataService -->
+  <rect x="90" y="264" width="184" height="108" rx="6" fill="#ffffff" stroke="#3b78c2" stroke-width="1"/>
+  <text x="104" y="289" font-size="14" font-weight="600" fill="#111">MarketDataService</text>
+  <text x="104" y="310" font-size="12.5" fill="#333">Tickers, order books,</text>
+  <text x="104" y="328" font-size="12.5" fill="#333">recent public trades.</text>
+
+  <!-- TradeService -->
+  <rect x="288" y="264" width="184" height="108" rx="6" fill="#ffffff" stroke="#3b78c2" stroke-width="1"/>
+  <text x="302" y="289" font-size="14" font-weight="600" fill="#111">TradeService</text>
+  <text x="302" y="310" font-size="12.5" fill="#333">Place and cancel orders.</text>
+  <text x="302" y="328" font-size="12.5" fill="#333">Open orders and</text>
+  <text x="302" y="346" font-size="12.5" fill="#333">trade history.</text>
+
+  <!-- AccountService -->
+  <rect x="486" y="264" width="184" height="108" rx="6" fill="#ffffff" stroke="#3b78c2" stroke-width="1"/>
+  <text x="500" y="289" font-size="14" font-weight="600" fill="#111">AccountService</text>
+  <text x="500" y="310" font-size="12.5" fill="#333">Balances, deposit</text>
+  <text x="500" y="328" font-size="12.5" fill="#333">addresses, withdrawals,</text>
+  <text x="500" y="346" font-size="12.5" fill="#333">funding history.</text>
+
+  <line x1="380" y1="390" x2="380" y2="416" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- 3 Exchange module -->
+  <rect x="100" y="420" width="560" height="104" rx="8" fill="#fdf1e0" stroke="#c98a2b" stroke-width="1.5"/>
+  <text x="120" y="447" font-size="15" font-weight="600" fill="#5a3a05">Exchange module (one per exchange)</text>
+  <text x="120" y="468" font-size="12.5" fill="#333">Implements the services against one exchange's API, for example xchange-kraken.</text>
+  <text x="120" y="486" font-size="12.5" fill="#333">Signs each private request with your API key and secret.</text>
+  <text x="120" y="504" font-size="12.5" fill="#333">Adapters convert the exchange's own JSON objects to the common types.</text>
+
+  <line x1="380" y1="524" x2="380" y2="550" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- 4 Transport -->
+  <rect x="100" y="554" width="560" height="160" rx="8" fill="#f4f4f5" stroke="#9a9aa0" stroke-width="1.2"/>
+  <text x="120" y="581" font-size="15" font-weight="600" fill="#111">Transport</text>
+
+  <rect x="116" y="594" width="257" height="104" rx="6" fill="#ffffff" stroke="#9a9aa0" stroke-width="1"/>
+  <text x="130" y="619" font-size="14" font-weight="600" fill="#111">REST: ResCU and Jackson</text>
+  <text x="130" y="640" font-size="12.5" fill="#333">Annotated Java interfaces become</text>
+  <text x="130" y="658" font-size="12.5" fill="#333">HTTPS calls. JSON responses</text>
+  <text x="130" y="676" font-size="12.5" fill="#333">become Java objects.</text>
+
+  <rect x="387" y="594" width="257" height="104" rx="6" fill="#ffffff" stroke="#9a9aa0" stroke-width="1"/>
+  <text x="401" y="619" font-size="14" font-weight="600" fill="#111">Streaming: xchange-stream</text>
+  <text x="401" y="640" font-size="12.5" fill="#333">WebSocket connections over Netty.</text>
+  <text x="401" y="658" font-size="12.5" fill="#333">Live tickers, order books and trades</text>
+  <text x="401" y="676" font-size="12.5" fill="#333">arrive as RxJava Observables.</text>
+
+  <line x1="380" y1="714" x2="380" y2="740" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="392" y="732" font-size="11.5" fill="#555">HTTPS and WebSocket</text>
+
+  <!-- 5 Exchange -->
+  <rect x="200" y="744" width="360" height="56" rx="8" fill="#eaf6ec" stroke="#3f8f4f" stroke-width="1.5"/>
+  <text x="380" y="769" text-anchor="middle" font-size="15" font-weight="600" fill="#1d4d27">Exchange</text>
+  <text x="380" y="788" text-anchor="middle" font-size="12.5" fill="#333">Kraken, Binance, Coinbase, Bitstamp and dozens more</text>
+</svg>

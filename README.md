@@ -17,6 +17,8 @@ XChange is a Java based library providing a simple and consistent API for intera
 
 Basic usage is very simple: Create an `Exchange` instance, get the appropriate service, and request data. More complex usages are progressively detailed below.
 
+![From your Java code to the exchange: what each layer does when you call XChange](etc/xchange-stack.svg)
+
 ## Integration status
 
 | Exchange         | Status                                                                                                                                                                    |
