@@ -371,14 +371,14 @@ public final class Balance implements Comparable<Balance>, Serializable {
 
     final int prime = 31;
     int result = 1;
-    result = prime * result + ((total == null) ? 0 : total.hashCode());
+    result = prime * result + hash(total);
     result = prime * result + ((currency == null) ? 0 : currency.hashCode());
-    result = prime * result + ((available == null) ? 0 : available.hashCode());
-    result = prime * result + ((frozen == null) ? 0 : frozen.hashCode());
-    result = prime * result + ((borrowed == null) ? 0 : borrowed.hashCode());
-    result = prime * result + ((loaned == null) ? 0 : loaned.hashCode());
-    result = prime * result + ((withdrawing == null) ? 0 : withdrawing.hashCode());
-    result = prime * result + ((depositing == null) ? 0 : depositing.hashCode());
+    result = prime * result + hash(available);
+    result = prime * result + hash(frozen);
+    result = prime * result + hash(borrowed);
+    result = prime * result + hash(loaned);
+    result = prime * result + hash(withdrawing);
+    result = prime * result + hash(depositing);
     return result;
   }
 
@@ -399,21 +399,21 @@ public final class Balance implements Comparable<Balance>, Serializable {
       if (other.total != null) {
         return false;
       }
-    } else if (!total.equals(other.total)) {
+    } else if (!equal(total, other.total)) {
       return false;
     }
     if (available == null) {
       if (other.available != null) {
         return false;
       }
-    } else if (!available.equals(other.available)) {
+    } else if (!equal(available, other.available)) {
       return false;
     }
     if (frozen == null) {
       if (other.frozen != null) {
         return false;
       }
-    } else if (!frozen.equals(other.frozen)) {
+    } else if (!equal(frozen, other.frozen)) {
       return false;
     }
     if (currency == null) {
@@ -427,28 +427,28 @@ public final class Balance implements Comparable<Balance>, Serializable {
       if (other.borrowed != null) {
         return false;
       }
-    } else if (!borrowed.equals(other.borrowed)) {
+    } else if (!equal(borrowed, other.borrowed)) {
       return false;
     }
     if (loaned == null) {
       if (other.loaned != null) {
         return false;
       }
-    } else if (!loaned.equals(other.loaned)) {
+    } else if (!equal(loaned, other.loaned)) {
       return false;
     }
     if (withdrawing == null) {
       if (other.withdrawing != null) {
         return false;
       }
-    } else if (!withdrawing.equals(other.withdrawing)) {
+    } else if (!equal(withdrawing, other.withdrawing)) {
       return false;
     }
     if (depositing == null) {
       if (other.depositing != null) {
         return false;
       }
-    } else if (!depositing.equals(other.depositing)) {
+    } else if (!equal(depositing, other.depositing)) {
       return false;
     }
     return true;
@@ -457,22 +457,56 @@ public final class Balance implements Comparable<Balance>, Serializable {
   @Override
   public int compareTo(Balance other) {
 
-    int comparison = currency.compareTo(other.currency);
+    int comparison = compare(currency, other.currency);
     if (comparison != 0) return comparison;
-    comparison = total.compareTo(other.total);
+    comparison = compare(total, other.total);
     if (comparison != 0) return comparison;
-    comparison = available.compareTo(other.available);
+    comparison = compare(available, other.available);
     if (comparison != 0) return comparison;
-    comparison = frozen.compareTo(other.frozen);
+    comparison = compare(frozen, other.frozen);
     if (comparison != 0) return comparison;
-    comparison = borrowed.compareTo(other.borrowed);
+    comparison = compare(borrowed, other.borrowed);
     if (comparison != 0) return comparison;
-    comparison = loaned.compareTo(other.loaned);
+    comparison = compare(loaned, other.loaned);
     if (comparison != 0) return comparison;
-    comparison = withdrawing.compareTo(other.withdrawing);
+    comparison = compare(withdrawing, other.withdrawing);
     if (comparison != 0) return comparison;
-    comparison = depositing.compareTo(other.depositing);
+    comparison = compare(depositing, other.depositing);
     return comparison;
+  }
+
+  private static boolean equal(BigDecimal a, BigDecimal b) {
+    return a == b || (a != null && b != null && a.compareTo(b) == 0);
+  }
+
+  private static int hash(BigDecimal value) {
+    return value != null ? value.stripTrailingZeros().hashCode() : 0;
+  }
+
+  private static int compare(BigDecimal a, BigDecimal b) {
+    if (a == b) {
+      return 0;
+    }
+    if (a == null) {
+      return -1;
+    }
+    if (b == null) {
+      return 1;
+    }
+    return a.compareTo(b);
+  }
+
+  private static int compare(Currency a, Currency b) {
+    if (a == b) {
+      return 0;
+    }
+    if (a == null) {
+      return -1;
+    }
+    if (b == null) {
+      return 1;
+    }
+    return a.compareTo(b);
   }
 
   public static Builder builder() {
