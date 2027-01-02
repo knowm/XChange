@@ -237,7 +237,8 @@ public class KrakenFuturesAdapters {
                         .originalAmount(order.get(1))
                         .build()));
 
-    return new OrderBook(krakenFuturesOrderBook.getServerTime(), asks, bids);
+    // the exchange lists the bids from the lowest price up
+    return new OrderBook(krakenFuturesOrderBook.getServerTime(), asks, bids, true);
   }
 
   public static ExchangeMetaData adaptInstrumentsMetaData(
